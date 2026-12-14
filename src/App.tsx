@@ -6,6 +6,7 @@ import { KpiCards } from './components/KpiCards';
 import { MainTrendChart } from './components/MainTrendChart';
 import { ModelBreakdown } from './components/ModelBreakdown';
 import { PricingModal } from './components/PricingModal';
+import { ToolAnalyticsCard } from './components/ToolAnalyticsCard';
 import { TopBar } from './components/TopBar';
 import { TopSessionsTable } from './components/TopSessionsTable';
 import type {
@@ -31,7 +32,11 @@ import {
   generateJsonExport,
 } from './utils/exportData';
 import { toLocalDateKey } from './utils/format';
-import { buildActivityHeatmap, filterEventsByProject } from './utils/insights';
+import {
+  buildActivityHeatmap,
+  buildToolAnalytics,
+  filterEventsByProject,
+} from './utils/insights';
 
 const AUTO_REFRESH_INTERVAL_MS = 30_000;
 
@@ -184,6 +189,11 @@ export default function App() {
       new Date(),
     );
   }, [usage, aggregated, selectedProject, pricing, tokenMode]);
+
+  const toolAnalytics = useMemo(() => {
+    if (!aggregated) return null;
+    return buildToolAnalytics(aggregated.filteredEvents, pricing, tokenMode);
+  }, [aggregated, pricing, tokenMode]);
 
   const selectedHeatmapDate =
     timeRange === 'custom' && customStartDate === customEndDate
@@ -462,11 +472,20 @@ export default function App() {
                     )}
                   </div>
                 ) : (
-                  <TopSessionsTable
-                    sessions={aggregated.topSessions}
-                    currency={pricing.currency}
-                    tokenMode={tokenMode}
-                  />
+                  <>
+                    {toolAnalytics && (
+                      <ToolAnalyticsCard
+                        data={toolAnalytics}
+                        currency={pricing.currency}
+                        tokenMode={tokenMode}
+                      />
+                    )}
+                    <TopSessionsTable
+                      sessions={aggregated.topSessions}
+                      currency={pricing.currency}
+                      tokenMode={tokenMode}
+                    />
+                  </>
                 )}
               </>
             )}

@@ -367,3 +367,127 @@ export function buildActivityHeatmap(
     totalCalendarDays,
   };
 }
+
+export interface ToolAnalyticsItem {
+  name: string;
+  /** 工具被调用总次数（含同一步多次调用） */
+  callCount: number;
+  /** 占所有工具调用次数的比例（0..1） */
+  share: number;
+  /** 包含该工具的请求步数（同一步多次调用去重记 1 步） */
+  stepCount: number;
+  /** 含该工具的请求步数平均上下文大小（inputTokens + cacheReadTokens） */
+  avgContextTokens: number;
+  /** 按同一步工具调用次数占比分摊后的关联 Token（遵循 tokenMode） */
+  attributedTokens: number;
+  /** 按同一步工具调用次数占比分摊后的估算费用 */
+  attributedCost: number;
+}
+
+export interface ToolAnalyticsData {
+  items: ToolAnalyticsItem[];
+  totalToolCalls: number;
+  uniqueTools: number;
+  stepsWithTools: number;
+  totalRequestSteps: number;
+  toolStepRate: number;
+}
+
+/**
+ * 统计工具调用排行与关联上下文/费用分摊。
+ * 同一请求步若调用多个工具，按该步内各工具出现次数比例分摊 Token 与费用，避免重复计账。
+ */
+export function buildToolAnalytics(
+  events: UsageEvent[],
+  pricing: PricingConfig,
+  tokenMode: TokenMode
+): ToolAnalyticsData {
+  const map = new Map<
+    string,
+    {
+      callCount: number;
+      stepCount: number;
+      contextTokensSum: number;
+      attributedTokens: number;
+      attributedCost: number;
+    }
+  >();
+
+  let totalToolCalls = 0;
+  let stepsWithTools = 0;
+  let totalRequestSteps = 0;
+
+  for (const evt of events) {
+    if (isRequestEvent(evt)) {
+      totalRequestSteps += 1;
+    }
+
+    const names = Array.isArray(evt.toolNames)
+      ? evt.toolNames.filter((n) => typeof n === 'string' && n.trim().length > 0)
+      : [];
+
+    if (names.length === 0) {
+      continue;
+    }
+
+    stepsWithTools += 1;
+    totalToolCalls += names.length;
+
+    const contextSize =
+      Math.max(0, Number(evt.inputTokens) || 0) +
+      Math.max(0, Number(evt.cacheReadTokens) || 0);
+    const stepTokens = getEventTokens(evt, tokenMode);
+    const stepCost = calculateEventCost(evt, pricing).cost;
+
+    const perStepCounts = new Map<string, number>();
+    for (const rawName of names) {
+      const name = rawName.trim();
+      perStepCounts.set(name, (perStepCounts.get(name) ?? 0) + 1);
+    }
+
+    for (const [name, countInStep] of perStepCounts.entries()) {
+      const weight = countInStep / names.length;
+      let acc = map.get(name);
+      if (!acc) {
+        acc = {
+          callCount: 0,
+          stepCount: 0,
+          contextTokensSum: 0,
+          attributedTokens: 0,
+          attributedCost: 0,
+        };
+        map.set(name, acc);
+      }
+      acc.callCount += countInStep;
+      acc.stepCount += 1;
+      acc.contextTokensSum += contextSize;
+      acc.attributedTokens += stepTokens * weight;
+      acc.attributedCost += stepCost * weight;
+    }
+  }
+
+  const items: ToolAnalyticsItem[] = Array.from(map.entries())
+    .map(([name, acc]) => ({
+      name,
+      callCount: acc.callCount,
+      share: totalToolCalls > 0 ? acc.callCount / totalToolCalls : 0,
+      stepCount: acc.stepCount,
+      avgContextTokens:
+        acc.stepCount > 0 ? acc.contextTokensSum / acc.stepCount : 0,
+      attributedTokens: acc.attributedTokens,
+      attributedCost: acc.attributedCost,
+    }))
+    .sort((a, b) => {
+      if (b.callCount !== a.callCount) return b.callCount - a.callCount;
+      return b.attributedTokens - a.attributedTokens;
+    });
+
+  return {
+    items,
+    totalToolCalls,
+    uniqueTools: items.length,
+    stepsWithTools,
+    totalRequestSteps,
+    toolStepRate: totalRequestSteps > 0 ? stepsWithTools / totalRequestSteps : 0,
+  };
+}

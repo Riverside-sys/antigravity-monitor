@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionSummary, UsageEvent } from '../../types';
 import { DEFAULT_PRICING_CONFIG } from '../aggregate';
-import { buildActivityHeatmap, filterEventsByProject } from '../insights';
+import {
+  buildActivityHeatmap,
+  buildToolAnalytics,
+  filterEventsByProject,
+} from '../insights';
 
 function makeEvent(partial: Partial<UsageEvent> & { createdAt: string }): UsageEvent {
   return {
@@ -16,6 +20,7 @@ function makeEvent(partial: Partial<UsageEvent> & { createdAt: string }): UsageE
     createdAt: partial.createdAt,
     status: partial.status ?? 'DONE',
     toolCallsCount: partial.toolCallsCount ?? 0,
+    ...(partial.toolNames ? { toolNames: partial.toolNames } : {}),
   };
 }
 
@@ -153,5 +158,77 @@ describe('insights: activity heatmap', () => {
     expect(filterEventsByProject(events, sessions, 'ALL')).toHaveLength(2);
     expect(filterEventsByProject(events, sessions, 'alpha')).toHaveLength(1);
     expect(filterEventsByProject(events, sessions, 'alpha')[0].sessionId).toBe('s1');
+  });
+});
+
+describe('insights: tool analytics', () => {
+  it('aggregates tool counts, proportional token/cost attribution, and average context size', () => {
+    const events: UsageEvent[] = [
+      makeEvent({
+        id: 's1:1',
+        createdAt: '2026-12-14T10:00:00Z',
+        inputTokens: 4000,
+        cacheReadTokens: 6000, // context = 10000
+        outputTokens: 1000, // non_cached = 5000
+        toolCallsCount: 2,
+        toolNames: ['read_file', 'edit_file'], // 50% each
+      }),
+      makeEvent({
+        id: 's1:2',
+        createdAt: '2026-12-14T10:01:00Z',
+        inputTokens: 2000,
+        cacheReadTokens: 18000, // context = 20000
+        outputTokens: 1000, // non_cached = 3000
+        toolCallsCount: 2,
+        toolNames: ['read_file', 'read_file'], // 100% read_file in 1 step
+      }),
+      makeEvent({
+        id: 's1:3',
+        createdAt: '2026-12-14T10:02:00Z',
+        inputTokens: 1000,
+        cacheReadTokens: 0,
+        outputTokens: 200,
+        toolCallsCount: 0,
+      }),
+    ];
+
+    const stats = buildToolAnalytics(events, DEFAULT_PRICING_CONFIG, 'non_cached');
+    expect(stats.totalToolCalls).toBe(4);
+    expect(stats.uniqueTools).toBe(2);
+    expect(stats.stepsWithTools).toBe(2);
+    expect(stats.totalRequestSteps).toBe(3);
+    expect(stats.toolStepRate).toBeCloseTo(2 / 3, 5);
+
+    const readItem = stats.items[0];
+    const editItem = stats.items[1];
+    expect(readItem.name).toBe('read_file');
+    expect(readItem.callCount).toBe(3);
+    expect(readItem.share).toBeCloseTo(0.75, 5);
+    expect(readItem.stepCount).toBe(2);
+    // avgContextTokens = (10000 + 20000) / 2 = 15000
+    expect(readItem.avgContextTokens).toBe(15000);
+    // attributedTokens = 5000 * 0.5 + 3000 * 1.0 = 5500
+    expect(readItem.attributedTokens).toBeCloseTo(5500, 5);
+
+    expect(editItem.name).toBe('edit_file');
+    expect(editItem.callCount).toBe(1);
+    expect(editItem.stepCount).toBe(1);
+    expect(editItem.avgContextTokens).toBe(10000);
+    expect(editItem.attributedTokens).toBeCloseTo(2500, 5);
+
+    // Sum of attributed tokens must equal exact total of steps with tools (5000 + 3000 = 8000)
+    const sumAttributed = stats.items.reduce((s, it) => s + it.attributedTokens, 0);
+    expect(sumAttributed).toBeCloseTo(8000, 5);
+  });
+
+  it('returns empty items cleanly when no events contain toolNames', () => {
+    const stats = buildToolAnalytics(
+      [makeEvent({ id: 's1:1', createdAt: '2026-12-14T10:00:00Z' })],
+      DEFAULT_PRICING_CONFIG,
+      'non_cached'
+    );
+    expect(stats.items).toEqual([]);
+    expect(stats.totalToolCalls).toBe(0);
+    expect(stats.toolStepRate).toBe(0);
   });
 });
