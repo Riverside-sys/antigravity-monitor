@@ -315,6 +315,7 @@ describe('antigravityReader', () => {
     expect(s1Event.cacheReadTokens).toBe(500);
     expect(s1Event.outputTokens).toBe(200);
     expect(s1Event.toolCallsCount).toBe(2);
+    expect(s1Event.toolNames).toEqual(['read_file', 'edit_file']);
     expect('thinking' in s1Event).toBe(false);
     expect('content' in s1Event).toBe(false);
 
@@ -339,7 +340,10 @@ describe('antigravityReader', () => {
     ]);
 
     expect(result.sessions[s2].title).toBe('[teamwork_orchestrator] 22222222');
-    expect(result.sessions[s2].projectName).toBe(OUTSIDE_OF_PROJECT);
+    expect(result.sessions[s2].projectName).toBe('antigravity-moniter');
+    expect(result.sessions[s2].inheritedProject).toBe(true);
+    expect(result.sessions[s2].rootSessionId).toBe(s1);
+    expect(result.sessions[s2].nestingDepth).toBe(1);
     expect(result.sessions[s2].parentConversationId).toBe(s1);
 
     expect(result.sessions[s3].title).toBe('Session 33333333');
@@ -435,6 +439,153 @@ describe('antigravityReader', () => {
       workspaceUris: [],
       projectName: OUTSIDE_OF_PROJECT,
     });
+  });
+
+  it('resolves multi-level parent-child project inheritance, handles cycles safely, and extracts varied toolNames', async () => {
+    const root = await createTempDir();
+
+    const rootId = '10000000-0000-0000-0000-000000000001';
+    const midDbOnlyId = '10000000-0000-0000-0000-000000000002';
+    const orchestratorId = '10000000-0000-0000-0000-000000000003';
+    const workerId = '10000000-0000-0000-0000-000000000004';
+    const cycleA = '20000000-0000-0000-0000-000000000001';
+    const cycleB = '20000000-0000-0000-0000-000000000002';
+
+    await writeTranscript(root, rootId, [
+      {
+        step_index: 1,
+        type: 'PLANNER_RESPONSE',
+        created_at: '2026-12-14T01:00:00Z',
+        model: 'gemini-4-neon-high',
+        input_tokens: 1000,
+        output_tokens: 100,
+        cache_read_tokens: 0,
+        tool_calls: [
+          { name: 'read_file' },
+          { tool_name: 'search_web' },
+          { function: { name: 'run_command' } },
+          { name: '   ' },
+        ],
+      },
+    ]);
+
+    // midDbOnlyId intentionally has NO transcript.jsonl (DB-only bridge node)
+    await writeTranscript(root, orchestratorId, [
+      {
+        step_index: 1,
+        type: 'PLANNER_RESPONSE',
+        created_at: '2026-12-14T01:05:00Z',
+        model: 'gemini-4-hydrogen-high',
+        input_tokens: 500,
+        output_tokens: 50,
+        cache_read_tokens: 200,
+      },
+    ]);
+
+    await writeTranscript(root, workerId, [
+      {
+        step_index: 1,
+        type: 'PLANNER_RESPONSE',
+        created_at: '2026-12-14T01:10:00Z',
+        model: 'gemini-4-hydrogen-high',
+        input_tokens: 800,
+        output_tokens: 120,
+        cache_read_tokens: 600,
+      },
+    ]);
+
+    await writeTranscript(root, cycleA, [
+      {
+        step_index: 1,
+        type: 'PLANNER_RESPONSE',
+        created_at: '2026-12-14T02:00:00Z',
+        model: 'gemini-4-neon-high',
+        input_tokens: 50,
+        output_tokens: 10,
+        cache_read_tokens: 0,
+      },
+    ]);
+
+    await writeTranscript(root, cycleB, [
+      {
+        step_index: 1,
+        type: 'PLANNER_RESPONSE',
+        created_at: '2026-12-14T02:01:00Z',
+        model: 'gemini-4-neon-high',
+        input_tokens: 60,
+        output_tokens: 10,
+        cache_read_tokens: 0,
+      },
+    ]);
+
+    createSummaryDb(path.join(root, 'conversation_summaries.db'), [
+      {
+        conversation_id: rootId,
+        title: 'Root Teamwork Task',
+        workspace_uris: JSON.stringify(['file:///workspace/my-project']),
+        nesting_depth: 0,
+      },
+      {
+        conversation_id: midDbOnlyId,
+        agent_name: 'teamwork',
+        parent_conversation_id: rootId,
+        nesting_depth: 1,
+        workspace_uris: '',
+      },
+      {
+        conversation_id: orchestratorId,
+        agent_name: 'teamwork_orchestrator',
+        parent_conversation_id: midDbOnlyId,
+        nesting_depth: 2,
+        workspace_uris: '',
+      },
+      {
+        conversation_id: workerId,
+        agent_name: 'teamwork_worker',
+        parent_conversation_id: orchestratorId,
+        nesting_depth: 3,
+        workspace_uris: '',
+      },
+      {
+        conversation_id: cycleA,
+        title: 'Cycle A',
+        parent_conversation_id: cycleB,
+        workspace_uris: '',
+      },
+      {
+        conversation_id: cycleB,
+        title: 'Cycle B',
+        parent_conversation_id: cycleA,
+        workspace_uris: '',
+      },
+    ]);
+
+    const result = await readAntigravityUsage(root);
+
+    // Varied tool_calls name formats extracted accurately
+    const rootEvt = result.events.find((e) => e.sessionId === rootId)!;
+    expect(rootEvt.toolCallsCount).toBe(4);
+    expect(rootEvt.toolNames).toEqual(['read_file', 'search_web', 'run_command']);
+
+    // Multi-level inheritance through DB-only intermediate ancestor
+    expect(result.sessions[rootId].projectName).toBe('my-project');
+    expect(result.sessions[rootId].inheritedProject).toBeUndefined();
+    expect(result.sessions[rootId].rootSessionId).toBe(rootId);
+    expect(result.sessions[rootId].nestingDepth).toBe(0);
+
+    expect(result.sessions[orchestratorId].projectName).toBe('my-project');
+    expect(result.sessions[orchestratorId].inheritedProject).toBe(true);
+    expect(result.sessions[orchestratorId].rootSessionId).toBe(rootId);
+    expect(result.sessions[orchestratorId].nestingDepth).toBe(2);
+
+    expect(result.sessions[workerId].projectName).toBe('my-project');
+    expect(result.sessions[workerId].inheritedProject).toBe(true);
+    expect(result.sessions[workerId].rootSessionId).toBe(rootId);
+    expect(result.sessions[workerId].nestingDepth).toBe(3);
+
+    // Cyclic parent references terminate safely without hanging
+    expect(result.sessions[cycleA].projectName).toBe(OUTSIDE_OF_PROJECT);
+    expect(result.sessions[cycleB].projectName).toBe(OUTSIDE_OF_PROJECT);
   });
 });
 

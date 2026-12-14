@@ -133,6 +133,32 @@ export function isRequestEvent(event: UsageEvent): boolean {
   return event.type === 'PLANNER_RESPONSE' || event.type !== 'ERROR_MESSAGE';
 }
 
+/**
+ * 为趋势柱状图和按模型拆分解析归属的模型桶键：
+ * - 普通模型调用返回 event.model
+ * - 无 model 但有真实消耗的 CHECKPOINT（上下文压缩）归入 'context-compaction'
+ * - 其余无 model 但有消耗的事件归入 'unknown-model'
+ * - 0 消耗的 ERROR_MESSAGE 返回 ''（不生成空图例）
+ */
+export function resolveEventModelBucket(event: UsageEvent): string {
+  const trimmed = (event.model ?? '').trim();
+  if (trimmed) {
+    return trimmed;
+  }
+  const hasUsage =
+    (Number(event.inputTokens) || 0) > 0 ||
+    (Number(event.outputTokens) || 0) > 0 ||
+    (Number(event.cacheReadTokens) || 0) > 0 ||
+    isRequestEvent(event);
+  if (!hasUsage) {
+    return '';
+  }
+  if (event.type === 'CHECKPOINT') {
+    return 'context-compaction';
+  }
+  return 'unknown-model';
+}
+
 export function getEventTokens(event: UsageEvent, tokenMode: TokenMode): number {
   const input = Math.max(0, Number(event.inputTokens) || 0);
   const output = Math.max(0, Number(event.outputTokens) || 0);
@@ -455,6 +481,7 @@ export function aggregateUsageData(
     const evCache = Math.max(0, Number(event.cacheReadTokens) || 0);
     const evDisplayTokens = getEventTokens(event, filters.tokenMode);
     const { cost: evCost, cacheSaved: evSaved } = calculateEventCost(event, pricing);
+    const modelBucket = resolveEventModelBucket(event);
 
     totalCost += evCost;
     totalCacheSaved += evSaved;
@@ -485,21 +512,21 @@ export function aggregateUsageData(
         (projectTotalTokensRank.get(projectName) ?? 0) + evDisplayTokens + reqInc * 0.001,
       );
 
-      if (event.model) {
-        if (!bucket.byModel[event.model]) {
-          bucket.byModel[event.model] = { cost: 0, tokens: 0, requests: 0 };
+      if (modelBucket) {
+        if (!bucket.byModel[modelBucket]) {
+          bucket.byModel[modelBucket] = { cost: 0, tokens: 0, requests: 0 };
         }
-        addMetricValues(bucket.byModel[event.model], evCost, evDisplayTokens, reqInc);
+        addMetricValues(bucket.byModel[modelBucket], evCost, evDisplayTokens, reqInc);
         modelTotalTokensRank.set(
-          event.model,
-          (modelTotalTokensRank.get(event.model) ?? 0) + evDisplayTokens + reqInc * 0.001,
+          modelBucket,
+          (modelTotalTokensRank.get(modelBucket) ?? 0) + evDisplayTokens + reqInc * 0.001,
         );
       }
     }
 
-    // 按模型明细累计（仅计入有明确 model 的事件）
-    if (event.model) {
-      let mAcc = modelAccMap.get(event.model);
+    // 按模型明细累计（含 CHECKPOINT 上下文压缩等无 model 字段但有消耗的事件）
+    if (modelBucket) {
+      let mAcc = modelAccMap.get(modelBucket);
       if (!mAcc) {
         mAcc = {
           totalRequests: 0,
@@ -511,7 +538,7 @@ export function aggregateUsageData(
           cacheReadTokens: 0,
           bucketSeries: new Map(),
         };
-        modelAccMap.set(event.model, mAcc);
+        modelAccMap.set(modelBucket, mAcc);
       }
       mAcc.totalRequests += reqInc;
       mAcc.totalTokens += evDisplayTokens;

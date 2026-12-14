@@ -14,11 +14,15 @@ Track your historical token consumption, cache hit rate, model request trends, p
 - **100% Local & Read-Only**: Reads directly from your local `~/.gemini/antigravity` directory. No data ever leaves your machine, and no Antigravity files are ever modified.
 - **Flexible Token Counting**: Shows **Non-cached Tokens (`Input + Output`)** by default, with a one-click toggle to **Include Cache (`+ Cache Read`)** synced across KPIs, charts, and exports.
 - **Cost & Cache Efficiency KPIs**: Displays estimated API cost (with cache savings), cache hit rate & active sessions, total model requests, and token breakdown — with switchable KPI view modes (`All KPIs` / `Cost` / `Cache`).
-- **Interactive Visualizations**:
-  - Stacked bar trend chart (hourly for `Today`, daily for multi-day ranges) supporting `Cost` / `Tokens` / `Requests` and `By Model` / `By Project` grouping.
-  - Per-model dual cards: smooth area chart for requests + bar chart for tokens.
-  - Top sessions table ranked by token consumption.
+- **Dual-Tab Dashboard (`Overview` / `Insights`)**:
+  - **Overview**: Stacked bar trend chart (hourly for `Today`, daily for multi-day ranges) supporting `Cost` / `Tokens` / `Requests` and `By Model` / `By Project` grouping, plus per-model dual cards (requests area chart + tokens bar chart).
+  - **Insights**:
+    - **Dual-View Activity Heatmap**: Switch between a **16-week Calendar Heatmap** (click any active day to filter that single day) and a **7×24 Peak Hours Matrix**, with Active Days, Current Streak, and Peak Hour badges.
+    - **Global Tool Call Analytics**: Ranks every tool called across your sessions by call count or average context size (`Input + Cache Read`), with proportional token/cost attribution.
+    - **Sessions & Subagents Tree**: Rolls up multi-level nested Teamwork / Subagent trees under their root session, automatically inherits root project ownership, and toggles between `Tree` and `Flat` views.
+    - **Session Drill-Down Diagnostics**: Click any session or subagent row to slide open a diagnostic drawer featuring a step-by-step context growth & cache timeline (highlighting **Model Switches** and **Cache Miss Spikes**), session top tools, step details, and parent/child quick links.
 - **Custom Model Pricing & Currency**: Configure per-model USD/1M token rates and USD↔CNY exchange rate directly in the UI (saved locally to `data/pricing.json`).
+- **Bilingual UI & Dark Mode**: One-click **English / 中文** language switcher and **Light / Dark** theme toggle (persisted locally with zero flash on reload).
 - **One-Click Export**: Export the currently filtered view to **CSV** (with UTF-8 BOM for Excel) or **JSON**.
 - **Cross-Platform & Custom Directory Support**: Automatically detects your Antigravity directory on Windows, macOS, and Linux, plus supports custom directories via UI or environment variable.
 
@@ -34,7 +38,7 @@ Track your historical token consumption, cache hit rate, model request trends, p
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/<your-username>/antigravity-monitor.git
+git clone https://github.com/Riverside-sys/antigravity-monitor.git
 cd antigravity-monitor
 
 # 2. Install dependencies

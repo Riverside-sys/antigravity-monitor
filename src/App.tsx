@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, FolderCog, Inbox, RotateCcw } from 'lucide-react';
+import { ActivityHeatmap } from './components/ActivityHeatmap';
 import { DataDirModal } from './components/DataDirModal';
 import { KpiCards } from './components/KpiCards';
 import { MainTrendChart } from './components/MainTrendChart';
 import { ModelBreakdown } from './components/ModelBreakdown';
 import { PricingModal } from './components/PricingModal';
+import { SessionDrilldownDrawer } from './components/SessionDrilldownDrawer';
+import { ToolAnalyticsCard } from './components/ToolAnalyticsCard';
 import { TopBar } from './components/TopBar';
 import { TopSessionsTable } from './components/TopSessionsTable';
+import { useI18n } from './i18n';
 import type {
+  DashboardTab,
   DataSourceConfig,
   KpiViewMode,
   PricingConfig,
@@ -29,6 +34,13 @@ import {
   generateJsonExport,
 } from './utils/exportData';
 import { toLocalDateKey } from './utils/format';
+import {
+  buildActivityHeatmap,
+  buildSessionDrilldown,
+  buildSessionTree,
+  buildToolAnalytics,
+  filterEventsByProject,
+} from './utils/insights';
 
 const AUTO_REFRESH_INTERVAL_MS = 30_000;
 
@@ -46,6 +58,7 @@ function getDefaultCustomDates(): { start: string; end: string } {
 }
 
 export default function App() {
+  const { t } = useI18n();
   const defaultCustom = useMemo(() => getDefaultCustomDates(), []);
 
   // 数据状态
@@ -58,7 +71,8 @@ export default function App() {
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string>('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  // 筛选与视图状态（默认 Last 7 days / All Projects / Non-cached）
+  // 筛选与视图状态（默认 Overview / Last 7 days / All Projects / Non-cached）
+  const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
   const [timeRange, setTimeRange] = useState<TimeRangePreset>('7d');
   const [customStartDate, setCustomStartDate] = useState(defaultCustom.start);
   const [customEndDate, setCustomEndDate] = useState(defaultCustom.end);
@@ -68,10 +82,11 @@ export default function App() {
   const [trendMetric, setTrendMetric] = useState<TrendMetric>('cost');
   const [trendGroupBy, setTrendGroupBy] = useState<TrendGroupBy>('model');
 
-  // 自动刷新与弹窗
+  // 自动刷新与弹窗 / 抽屉
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [pricingModalOpen, setPricingModalOpen] = useState(false);
   const [dataDirModalOpen, setDataDirModalOpen] = useState(false);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
 
   const isFetchingRef = useRef(false);
 
@@ -102,7 +117,7 @@ export default function App() {
         ]);
 
         if (!usageRes.ok) {
-          throw new Error(`加载用量数据失败 (HTTP ${usageRes.status})`);
+          throw new Error(t('app.loadErrorHttp', { status: usageRes.status }));
         }
         const usageJson = (await usageRes.json()) as UsageApiResponse;
 
@@ -121,7 +136,7 @@ export default function App() {
         setErrorMsg(null);
       } catch (err) {
         const message =
-          err instanceof Error ? err.message : '加载本地监控数据失败';
+          err instanceof Error ? err.message : t('app.loadErrorDefault');
         // 仅在尚未有数据时展示阻塞错误，静默刷新不打断已有画面
         if (!options.silent) {
           setErrorMsg(message);
@@ -132,7 +147,7 @@ export default function App() {
         setIsRefreshing(false);
       }
     },
-    [],
+    [t],
   );
 
   // 首次挂载拉取
@@ -165,6 +180,63 @@ export default function App() {
     return aggregateUsageData(usage, pricing, filters, new Date());
   }, [usage, pricing, filters]);
 
+  const heatmapData = useMemo(() => {
+    if (!usage || !aggregated) return null;
+    const projectEvents = filterEventsByProject(
+      usage.events,
+      usage.sessions,
+      selectedProject,
+    );
+    return buildActivityHeatmap(
+      projectEvents,
+      aggregated.filteredEvents,
+      pricing,
+      tokenMode,
+      new Date(),
+    );
+  }, [usage, aggregated, selectedProject, pricing, tokenMode]);
+
+  const toolAnalytics = useMemo(() => {
+    if (!aggregated) return null;
+    return buildToolAnalytics(aggregated.filteredEvents, pricing, tokenMode);
+  }, [aggregated, pricing, tokenMode]);
+
+  const sessionTree = useMemo(() => {
+    if (!usage || !aggregated) return [];
+    return buildSessionTree(
+      aggregated.filteredEvents,
+      usage.sessions,
+      pricing,
+      tokenMode,
+    );
+  }, [usage, aggregated, pricing, tokenMode]);
+
+  const drilldownData = useMemo(() => {
+    if (!usage || !selectedSessionId) return null;
+    return buildSessionDrilldown(
+      selectedSessionId,
+      usage.events,
+      usage.sessions,
+      pricing,
+      tokenMode,
+    );
+  }, [usage, selectedSessionId, pricing, tokenMode]);
+
+  const selectedHeatmapDate =
+    timeRange === 'custom' && customStartDate === customEndDate
+      ? customStartDate
+      : null;
+
+  const handleSelectHeatmapDate = useCallback(
+    (dateKey: string) => {
+      setTimeRange('custom');
+      setCustomStartDate(dateKey);
+      setCustomEndDate(dateKey);
+      showToast(t('toast.dateFiltered', { date: dateKey }));
+    },
+    [showToast, t],
+  );
+
   const handleSavePricing = useCallback(
     async (nextPricing: PricingConfig) => {
       const res = await fetch('/api/pricing', {
@@ -178,14 +250,14 @@ export default function App() {
         throw new Error(
           typeof body?.error === 'string'
             ? body.error
-            : `保存失败 (HTTP ${res.status})`,
+            : t('toast.saveFailedHttp', { status: res.status }),
         );
       }
 
       setPricing(body as PricingConfig);
-      showToast('单价与汇率配置已保存');
+      showToast(t('toast.pricingSaved'));
     },
-    [showToast],
+    [showToast, t],
   );
 
   const handleSaveDataDir = useCallback(
@@ -201,7 +273,7 @@ export default function App() {
         throw new Error(
           typeof body?.error === 'string'
             ? body.error
-            : `保存失败 (HTTP ${res.status})`,
+            : t('toast.saveFailedHttp', { status: res.status }),
         );
       }
 
@@ -209,11 +281,11 @@ export default function App() {
       await fetchDashboardData();
       showToast(
         customDataRoot.trim()
-          ? '数据目录已更新并完成重新扫描'
-          : '已恢复默认数据目录',
+          ? t('toast.dataDirUpdated')
+          : t('toast.dataDirReset'),
       );
     },
-    [fetchDashboardData, showToast],
+    [fetchDashboardData, showToast, t],
   );
 
   const handleExportCsv = useCallback(() => {
@@ -221,16 +293,16 @@ export default function App() {
     const csv = generateCsvExport(aggregated, usage, pricing, filters);
     const filename = buildExportFilename(filters, 'csv');
     downloadExportFile(filename, csv, 'text/csv;charset=utf-8;');
-    showToast(`已导出 ${filename}`);
-  }, [usage, aggregated, pricing, filters, showToast]);
+    showToast(t('toast.exported', { filename }));
+  }, [usage, aggregated, pricing, filters, showToast, t]);
 
   const handleExportJson = useCallback(() => {
     if (!usage || !aggregated) return;
     const json = generateJsonExport(aggregated, usage, pricing, filters);
     const filename = buildExportFilename(filters, 'json');
     downloadExportFile(filename, json, 'application/json;charset=utf-8;');
-    showToast(`已导出 ${filename}`);
-  }, [usage, aggregated, pricing, filters, showToast]);
+    showToast(t('toast.exported', { filename }));
+  }, [usage, aggregated, pricing, filters, showToast, t]);
 
   const handleResetFilters = useCallback(() => {
     setTimeRange('all');
@@ -238,10 +310,12 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] text-[#111827]">
+    <div className="min-h-screen bg-[#F7F8FA] text-[#111827] transition-colors duration-200 dark:bg-[#0B0F17] dark:text-slate-100">
       <div className="mx-auto max-w-[1280px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
         {/* 顶部筛选与控制栏 */}
         <TopBar
+          activeTab={activeTab}
+          onActiveTabChange={setActiveTab}
           timeRange={timeRange}
           onTimeRangeChange={setTimeRange}
           customStartDate={customStartDate}
@@ -273,32 +347,34 @@ export default function App() {
 
         {/* 错误提示（若无缓存数据则居中展示，若有数据则顶部温和条幅提示） */}
         {errorMsg && !usage && !initialLoading && (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-rose-200/80 bg-white px-6 py-16 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-rose-200/80 bg-white px-6 py-16 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)] dark:border-rose-900/60 dark:bg-[#131926]">
             <AlertCircle className="h-10 w-10 text-rose-500" />
-            <h2 className="mt-3 text-base font-semibold text-gray-900">
-              无法读取本地 Antigravity 用量数据
+            <h2 className="mt-3 text-base font-semibold text-gray-900 dark:text-slate-100">
+              {t('app.loadErrorTitle')}
             </h2>
-            <p className="mt-1 max-w-md text-sm text-gray-500">{errorMsg}</p>
+            <p className="mt-1 max-w-md text-sm text-gray-500 dark:text-slate-400">
+              {errorMsg}
+            </p>
             <button
               type="button"
               onClick={() => void fetchDashboardData()}
-              className="mt-5 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111827] px-5 py-2 text-xs font-medium text-white hover:bg-black"
+              className="mt-5 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111827] px-5 py-2 text-xs font-medium text-white hover:bg-black dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>重试加载</span>
+              <span>{t('app.retry')}</span>
             </button>
           </div>
         )}
 
         {errorMsg && usage && (
-          <div className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-800">
-            <span>刷新数据时遇到问题：{errorMsg}（当前展示最近一次成功缓存）</span>
+          <div className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <span>{t('app.refreshBanner', { error: errorMsg })}</span>
             <button
               type="button"
               onClick={() => void fetchDashboardData()}
-              className="cursor-pointer font-medium underline hover:text-amber-950"
+              className="cursor-pointer font-medium underline hover:text-amber-950 dark:hover:text-white"
             >
-              重试
+              {t('app.retry')}
             </button>
           </div>
         )}
@@ -310,106 +386,170 @@ export default function App() {
               {[0, 1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="h-[132px] rounded-2xl border border-gray-200/70 bg-white p-6"
+                  className="h-[132px] rounded-2xl border border-gray-200/70 bg-white p-6 dark:border-slate-800 dark:bg-[#131926]"
                 >
-                  <div className="h-3.5 w-24 rounded bg-gray-100" />
-                  <div className="mt-4 h-8 w-36 rounded bg-gray-100" />
-                  <div className="mt-4 h-3 w-28 rounded bg-gray-100" />
+                  <div className="h-3.5 w-24 rounded bg-gray-100 dark:bg-slate-800" />
+                  <div className="mt-4 h-8 w-36 rounded bg-gray-100 dark:bg-slate-800" />
+                  <div className="mt-4 h-3 w-28 rounded bg-gray-100 dark:bg-slate-800" />
                 </div>
               ))}
             </div>
-            <div className="h-[340px] rounded-2xl border border-gray-200/70 bg-white p-6" />
+            <div className="h-[340px] rounded-2xl border border-gray-200/70 bg-white p-6 dark:border-slate-800 dark:bg-[#131926]" />
           </div>
         )}
 
         {/* 正常数据内容 */}
         {!initialLoading && usage && aggregated && (
           <>
-            <KpiCards
-              kpi={aggregated.kpi}
-              currency={pricing.currency}
-              tokenMode={tokenMode}
-              kpiView={kpiView}
-            />
-
-            {aggregated.filteredEvents.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200/70 bg-white px-6 py-16 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-                <Inbox className="h-10 w-10 text-gray-300" />
-                <h2 className="mt-3 text-sm font-semibold text-gray-800">
-                  {usage.events.length === 0
-                    ? '未在当前数据目录检测到 Antigravity 会话日志'
-                    : '当前筛选范围内暂无模型用量记录'}
-                </h2>
-                <p className="mt-1 max-w-lg break-all text-xs text-gray-400">
-                  {usage.events.length === 0
-                    ? `当前扫描目录：${dataConfig?.effectiveDataRoot ?? usage.coverage.dataRoot ?? '~/.gemini/antigravity'}。如果你的 Antigravity 数据存放在其他位置，可点击下方按钮手动指定。`
-                    : '可以尝试扩大时间范围（如 All time）或切换为 All Projects'}
-                </p>
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                  {usage.events.length === 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => setDataDirModalOpen(true)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111827] px-4 py-1.5 text-xs font-medium text-white hover:bg-black"
-                    >
-                      <FolderCog className="h-3.5 w-3.5" />
-                      <span>指定 Antigravity 数据目录</span>
-                    </button>
-                  ) : (
-                    (timeRange !== 'all' || selectedProject !== 'ALL') && (
-                      <button
-                        type="button"
-                        onClick={handleResetFilters}
-                        className="cursor-pointer rounded-full border border-gray-200 bg-white px-4 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                      >
-                        查看全部记录
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-            ) : (
+            {activeTab === 'overview' ? (
               <>
-                <MainTrendChart
-                  trendSeries={aggregated.trendSeries}
-                  modelKeys={aggregated.trendModelKeys}
-                  projectKeys={aggregated.trendProjectKeys}
+                <KpiCards
                   kpi={aggregated.kpi}
                   currency={pricing.currency}
                   tokenMode={tokenMode}
-                  metric={trendMetric}
-                  onMetricChange={setTrendMetric}
-                  groupBy={trendGroupBy}
-                  onGroupByChange={setTrendGroupBy}
+                  kpiView={kpiView}
                 />
 
-                <ModelBreakdown
-                  models={aggregated.modelBreakdowns}
-                  currency={pricing.currency}
-                  tokenMode={tokenMode}
-                />
+                {aggregated.filteredEvents.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200/70 bg-white px-6 py-16 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)] dark:border-slate-800 dark:bg-[#131926]">
+                    <Inbox className="h-10 w-10 text-gray-300 dark:text-slate-600" />
+                    <h2 className="mt-3 text-sm font-semibold text-gray-800 dark:text-slate-200">
+                      {usage.events.length === 0
+                        ? t('app.emptyNoLogsTitle')
+                        : t('app.emptyRangeTitle')}
+                    </h2>
+                    <p className="mt-1 max-w-lg break-all text-xs text-gray-400 dark:text-slate-500">
+                      {usage.events.length === 0
+                        ? t('app.emptyNoLogsDesc', {
+                            path:
+                              dataConfig?.effectiveDataRoot ??
+                              usage.coverage.dataRoot ??
+                              '~/.gemini/antigravity',
+                          })
+                        : t('app.emptyRangeDesc')}
+                    </p>
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                      {usage.events.length === 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setDataDirModalOpen(true)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111827] px-4 py-1.5 text-xs font-medium text-white hover:bg-black dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                        >
+                          <FolderCog className="h-3.5 w-3.5" />
+                          <span>{t('app.chooseDataDir')}</span>
+                        </button>
+                      ) : (
+                        (timeRange !== 'all' || selectedProject !== 'ALL') && (
+                          <button
+                            type="button"
+                            onClick={handleResetFilters}
+                            className="cursor-pointer rounded-full border border-gray-200 bg-white px-4 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                          >
+                            {t('app.viewAllRecords')}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <MainTrendChart
+                      trendSeries={aggregated.trendSeries}
+                      modelKeys={aggregated.trendModelKeys}
+                      projectKeys={aggregated.trendProjectKeys}
+                      kpi={aggregated.kpi}
+                      currency={pricing.currency}
+                      tokenMode={tokenMode}
+                      metric={trendMetric}
+                      onMetricChange={setTrendMetric}
+                      groupBy={trendGroupBy}
+                      onGroupByChange={setTrendGroupBy}
+                    />
 
-                <TopSessionsTable
-                  sessions={aggregated.topSessions}
-                  currency={pricing.currency}
-                  tokenMode={tokenMode}
-                />
+                    <ModelBreakdown
+                      models={aggregated.modelBreakdowns}
+                      currency={pricing.currency}
+                      tokenMode={tokenMode}
+                    />
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                {heatmapData && (
+                  <ActivityHeatmap
+                    data={heatmapData}
+                    currency={pricing.currency}
+                    tokenMode={tokenMode}
+                    selectedDateKey={selectedHeatmapDate}
+                    onSelectDate={handleSelectHeatmapDate}
+                  />
+                )}
+
+                {aggregated.filteredEvents.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200/70 bg-white px-6 py-12 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)] dark:border-slate-800 dark:bg-[#131926]">
+                    <Inbox className="h-9 w-9 text-gray-300 dark:text-slate-600" />
+                    <h2 className="mt-3 text-sm font-semibold text-gray-800 dark:text-slate-200">
+                      {t('app.emptyInsightsTitle')}
+                    </h2>
+                    <p className="mt-1 text-xs text-gray-400 dark:text-slate-500">
+                      {t('app.emptyInsightsDesc')}
+                    </p>
+                    {(timeRange !== 'all' || selectedProject !== 'ALL') && (
+                      <button
+                        type="button"
+                        onClick={handleResetFilters}
+                        className="mt-4 cursor-pointer rounded-full border border-gray-200 bg-white px-4 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                      >
+                        {t('app.viewAllRecords')}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {toolAnalytics && (
+                      <ToolAnalyticsCard
+                        data={toolAnalytics}
+                        currency={pricing.currency}
+                        tokenMode={tokenMode}
+                      />
+                    )}
+                    <TopSessionsTable
+                      sessions={aggregated.topSessions}
+                      treeNodes={sessionTree}
+                      currency={pricing.currency}
+                      tokenMode={tokenMode}
+                      onSelectSession={setSelectedSessionId}
+                    />
+                  </>
+                )}
               </>
             )}
 
             {/* 页脚：透明数据覆盖说明 */}
-            <footer className="pt-2 pb-4 text-center text-xs text-gray-400">
-              已扫描 {usage.coverage.scannedSessions} 个新版会话；
-              {usage.coverage.legacyPbSessions} 个早期旧格式 (.pb) 会话未计入
+            <footer className="pt-2 pb-4 text-center text-xs text-gray-400 dark:text-slate-500">
+              {t('app.footerScanned', {
+                scanned: usage.coverage.scannedSessions,
+                legacy: usage.coverage.legacyPbSessions,
+              })}
               {usage.coverage.sqliteSupported === false
-                ? ' · 当前 Node 版本不支持内置 SQLite（升级至 Node 22.5+ 可关联项目名称与会话标题）'
+                ? t('app.footerNoSqlite')
                 : !usage.coverage.dbAvailable
-                  ? ' · conversation_summaries.db 不可用，已按降级元数据展示'
+                  ? t('app.footerDbUnavailable')
                   : ''}
             </footer>
           </>
         )}
       </div>
+
+      {/* 单会话诊断下钻抽屉 */}
+      <SessionDrilldownDrawer
+        data={drilldownData}
+        currency={pricing.currency}
+        tokenMode={tokenMode}
+        onClose={() => setSelectedSessionId(null)}
+        onSelectSession={setSelectedSessionId}
+      />
 
       {/* 数据目录配置弹窗 */}
       <DataDirModal
@@ -432,7 +572,7 @@ export default function App() {
       {toastMsg && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 rounded-full bg-[#111827] px-4 py-2 text-xs font-medium text-white shadow-lg"
+          className="fixed bottom-5 right-5 z-50 rounded-full bg-[#111827] px-4 py-2 text-xs font-medium text-white shadow-lg dark:border dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
         >
           {toastMsg}
         </div>

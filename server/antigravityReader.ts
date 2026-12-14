@@ -82,6 +82,34 @@ function isUsageOrErrorRecord(obj: Record<string, unknown>): boolean {
   return false;
 }
 
+function extractToolNames(rawToolCalls: unknown): string[] {
+  if (!Array.isArray(rawToolCalls)) {
+    return [];
+  }
+  const names: string[] = [];
+  for (const item of rawToolCalls) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const direct =
+      typeof rec.name === 'string' && rec.name.trim()
+        ? rec.name.trim()
+        : typeof rec.tool_name === 'string' && rec.tool_name.trim()
+          ? rec.tool_name.trim()
+          : '';
+    if (direct) {
+      names.push(direct);
+      continue;
+    }
+    if (rec.function && typeof rec.function === 'object') {
+      const fnName = (rec.function as Record<string, unknown>).name;
+      if (typeof fnName === 'string' && fnName.trim()) {
+        names.push(fnName.trim());
+      }
+    }
+  }
+  return names;
+}
+
 function compareIsoTime(a: string, b: string): number {
   const ta = Date.parse(a);
   const tb = Date.parse(b);
@@ -169,6 +197,7 @@ async function parseTranscriptFile(
     const toolCallsCount = Array.isArray(obj.tool_calls)
       ? obj.tool_calls.length
       : 0;
+    const toolNames = extractToolNames(obj.tool_calls);
 
     trackTime(createdAt);
 
@@ -185,6 +214,7 @@ async function parseTranscriptFile(
       status,
       ...(error !== undefined ? { error } : {}),
       toolCallsCount,
+      ...(toolNames.length > 0 ? { toolNames } : {}),
     });
   }
 
@@ -392,8 +422,14 @@ export async function readAntigravityUsage(
       typeof dbRow?.agent_name === 'string' ? dbRow.agent_name : '';
     const parentConversationId =
       typeof dbRow?.parent_conversation_id === 'string'
-        ? dbRow.parent_conversation_id
+        ? dbRow.parent_conversation_id.trim()
         : '';
+    const dbNestingDepth =
+      typeof dbRow?.nesting_depth === 'number' &&
+      Number.isFinite(dbRow.nesting_depth) &&
+      dbRow.nesting_depth >= 0
+        ? Math.floor(dbRow.nesting_depth)
+        : undefined;
 
     const title = rawTitle.trim()
       ? rawTitle.trim()
@@ -404,7 +440,6 @@ export async function readAntigravityUsage(
     const { workspaceUris, projectName } = parseWorkspaceUris(
       dbRow?.workspace_uris
     );
-    projectSet.add(projectName);
 
     sessions[sessionId] = {
       sessionId,
@@ -412,12 +447,71 @@ export async function readAntigravityUsage(
       ...(dbRow ? { rawTitle } : {}),
       ...(agentName ? { agentName } : {}),
       ...(parentConversationId ? { parentConversationId } : {}),
+      ...(dbNestingDepth !== undefined ? { nestingDepth: dbNestingDepth } : {}),
       workspaceUris,
       projectName,
       lastActiveAt: parsed.lastActiveAt,
       firstActiveAt: parsed.firstActiveAt,
       hasTranscript: true,
     };
+  }
+
+  // Resolve parent-child chains (supporting intermediate ancestors present only in SQLite)
+  // and inherit projectName / workspaceUris from nearest ancestor with an explicit project.
+  for (const session of Object.values(sessions)) {
+    const visited = new Set<string>([session.sessionId]);
+    let currentId = session.sessionId;
+    let parentId = session.parentConversationId ?? '';
+    let computedDepth = 0;
+    let inheritedSource: { projectName: string; workspaceUris: string[] } | null =
+      null;
+
+    while (parentId && !visited.has(parentId)) {
+      visited.add(parentId);
+      computedDepth += 1;
+
+      const parentSession = sessions[parentId];
+      const parentDbRow = rowsById.get(parentId);
+
+      if (!inheritedSource) {
+        if (
+          parentSession &&
+          parentSession.projectName &&
+          parentSession.projectName !== OUTSIDE_OF_PROJECT
+        ) {
+          inheritedSource = {
+            projectName: parentSession.projectName,
+            workspaceUris: parentSession.workspaceUris,
+          };
+        } else if (parentDbRow?.workspace_uris) {
+          const parsedParentWs = parseWorkspaceUris(parentDbRow.workspace_uris);
+          if (parsedParentWs.projectName !== OUTSIDE_OF_PROJECT) {
+            inheritedSource = parsedParentWs;
+          }
+        }
+      }
+
+      currentId = parentId;
+      const nextParent =
+        parentSession?.parentConversationId ??
+        (typeof parentDbRow?.parent_conversation_id === 'string'
+          ? parentDbRow.parent_conversation_id.trim()
+          : '');
+      parentId = nextParent;
+    }
+
+    session.rootSessionId = currentId;
+    if (session.nestingDepth === undefined || computedDepth > session.nestingDepth) {
+      session.nestingDepth = computedDepth;
+    }
+
+    if (session.projectName === OUTSIDE_OF_PROJECT && inheritedSource) {
+      session.projectName = inheritedSource.projectName;
+      session.workspaceUris = [...inheritedSource.workspaceUris];
+      session.inheritedProject = true;
+    }
+
+    projectSet.add(session.projectName);
   }
 
   allEvents.sort((a, b) => {
