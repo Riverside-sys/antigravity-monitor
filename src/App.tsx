@@ -310,7 +310,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] text-[#111827]">
+    <div className="min-h-screen bg-[#F7F8FA] text-[#111827] transition-colors duration-200 dark:bg-[#0B0F17] dark:text-slate-100">
       <div className="mx-auto max-w-[1280px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
         {/* 顶部筛选与控制栏 */}
         <TopBar
@@ -347,16 +347,18 @@ export default function App() {
 
         {/* 错误提示（若无缓存数据则居中展示，若有数据则顶部温和条幅提示） */}
         {errorMsg && !usage && !initialLoading && (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-rose-200/80 bg-white px-6 py-16 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-rose-200/80 bg-white px-6 py-16 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)] dark:border-rose-900/60 dark:bg-[#131926]">
             <AlertCircle className="h-10 w-10 text-rose-500" />
-            <h2 className="mt-3 text-base font-semibold text-gray-900">
+            <h2 className="mt-3 text-base font-semibold text-gray-900 dark:text-slate-100">
               {t('app.loadErrorTitle')}
             </h2>
-            <p className="mt-1 max-w-md text-sm text-gray-500">{errorMsg}</p>
+            <p className="mt-1 max-w-md text-sm text-gray-500 dark:text-slate-400">
+              {errorMsg}
+            </p>
             <button
               type="button"
               onClick={() => void fetchDashboardData()}
-              className="mt-5 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111827] px-5 py-2 text-xs font-medium text-white hover:bg-black"
+              className="mt-5 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111827] px-5 py-2 text-xs font-medium text-white hover:bg-black dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>{t('app.retry')}</span>
@@ -365,12 +367,12 @@ export default function App() {
         )}
 
         {errorMsg && usage && (
-          <div className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-800">
+          <div className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
             <span>{t('app.refreshBanner', { error: errorMsg })}</span>
             <button
               type="button"
               onClick={() => void fetchDashboardData()}
-              className="cursor-pointer font-medium underline hover:text-amber-950"
+              className="cursor-pointer font-medium underline hover:text-amber-950 dark:hover:text-white"
             >
               {t('app.retry')}
             </button>
@@ -384,15 +386,15 @@ export default function App() {
               {[0, 1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="h-[132px] rounded-2xl border border-gray-200/70 bg-white p-6"
+                  className="h-[132px] rounded-2xl border border-gray-200/70 bg-white p-6 dark:border-slate-800 dark:bg-[#131926]"
                 >
-                  <div className="h-3.5 w-24 rounded bg-gray-100" />
-                  <div className="mt-4 h-8 w-36 rounded bg-gray-100" />
-                  <div className="mt-4 h-3 w-28 rounded bg-gray-100" />
+                  <div className="h-3.5 w-24 rounded bg-gray-100 dark:bg-slate-800" />
+                  <div className="mt-4 h-8 w-36 rounded bg-gray-100 dark:bg-slate-800" />
+                  <div className="mt-4 h-3 w-28 rounded bg-gray-100 dark:bg-slate-800" />
                 </div>
               ))}
             </div>
-            <div className="h-[340px] rounded-2xl border border-gray-200/70 bg-white p-6" />
+            <div className="h-[340px] rounded-2xl border border-gray-200/70 bg-white p-6 dark:border-slate-800 dark:bg-[#131926]" />
           </div>
         )}
 
@@ -409,14 +411,14 @@ export default function App() {
                 />
 
                 {aggregated.filteredEvents.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200/70 bg-white px-6 py-16 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-                    <Inbox className="h-10 w-10 text-gray-300" />
-                    <h2 className="mt-3 text-sm font-semibold text-gray-800">
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200/70 bg-white px-6 py-16 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)] dark:border-slate-800 dark:bg-[#131926]">
+                    <Inbox className="h-10 w-10 text-gray-300 dark:text-slate-600" />
+                    <h2 className="mt-3 text-sm font-semibold text-gray-800 dark:text-slate-200">
                       {usage.events.length === 0
                         ? t('app.emptyNoLogsTitle')
                         : t('app.emptyRangeTitle')}
                     </h2>
-                    <p className="mt-1 max-w-lg break-all text-xs text-gray-400">
+                    <p className="mt-1 max-w-lg break-all text-xs text-gray-400 dark:text-slate-500">
                       {usage.events.length === 0
                         ? t('app.emptyNoLogsDesc', {
                             path:
@@ -431,7 +433,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setDataDirModalOpen(true)}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111827] px-4 py-1.5 text-xs font-medium text-white hover:bg-black"
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111827] px-4 py-1.5 text-xs font-medium text-white hover:bg-black dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
                         >
                           <FolderCog className="h-3.5 w-3.5" />
                           <span>{t('app.chooseDataDir')}</span>
@@ -441,7 +443,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={handleResetFilters}
-                            className="cursor-pointer rounded-full border border-gray-200 bg-white px-4 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                            className="cursor-pointer rounded-full border border-gray-200 bg-white px-4 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                           >
                             {t('app.viewAllRecords')}
                           </button>
@@ -485,19 +487,19 @@ export default function App() {
                 )}
 
                 {aggregated.filteredEvents.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200/70 bg-white px-6 py-12 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-                    <Inbox className="h-9 w-9 text-gray-300" />
-                    <h2 className="mt-3 text-sm font-semibold text-gray-800">
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200/70 bg-white px-6 py-12 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)] dark:border-slate-800 dark:bg-[#131926]">
+                    <Inbox className="h-9 w-9 text-gray-300 dark:text-slate-600" />
+                    <h2 className="mt-3 text-sm font-semibold text-gray-800 dark:text-slate-200">
                       {t('app.emptyInsightsTitle')}
                     </h2>
-                    <p className="mt-1 text-xs text-gray-400">
+                    <p className="mt-1 text-xs text-gray-400 dark:text-slate-500">
                       {t('app.emptyInsightsDesc')}
                     </p>
                     {(timeRange !== 'all' || selectedProject !== 'ALL') && (
                       <button
                         type="button"
                         onClick={handleResetFilters}
-                        className="mt-4 cursor-pointer rounded-full border border-gray-200 bg-white px-4 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                        className="mt-4 cursor-pointer rounded-full border border-gray-200 bg-white px-4 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                       >
                         {t('app.viewAllRecords')}
                       </button>
@@ -525,7 +527,7 @@ export default function App() {
             )}
 
             {/* 页脚：透明数据覆盖说明 */}
-            <footer className="pt-2 pb-4 text-center text-xs text-gray-400">
+            <footer className="pt-2 pb-4 text-center text-xs text-gray-400 dark:text-slate-500">
               {t('app.footerScanned', {
                 scanned: usage.coverage.scannedSessions,
                 legacy: usage.coverage.legacyPbSessions,
@@ -570,7 +572,7 @@ export default function App() {
       {toastMsg && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 rounded-full bg-[#111827] px-4 py-2 text-xs font-medium text-white shadow-lg"
+          className="fixed bottom-5 right-5 z-50 rounded-full bg-[#111827] px-4 py-2 text-xs font-medium text-white shadow-lg dark:border dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
         >
           {toastMsg}
         </div>

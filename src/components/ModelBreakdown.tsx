@@ -10,6 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useI18n } from '../i18n';
+import { useTheme } from '../theme';
 import type { CurrencyCode, TokenMode } from '../types';
 import type { ModelBreakdownItem } from '../utils/aggregate';
 import {
@@ -39,11 +40,11 @@ function MiniChartTooltip({ active, payload, unitLabel }: MiniTooltipProps) {
   }
   const point = payload[0];
   return (
-    <div className="rounded-xl border border-gray-100 bg-white px-3 py-2 text-xs shadow-[0_8px_24px_rgba(15,23,42,0.10)]">
-      <div className="tabular-nums font-medium text-gray-500">
+    <div className="rounded-xl border border-gray-100 bg-white px-3 py-2 text-xs shadow-[0_8px_24px_rgba(15,23,42,0.10)] dark:border-slate-700/80 dark:bg-[#161E2E] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+      <div className="tabular-nums font-medium text-gray-500 dark:text-slate-400">
         {point.payload?.key}
       </div>
-      <div className="mt-0.5 tabular-nums font-semibold text-gray-900">
+      <div className="mt-0.5 tabular-nums font-semibold text-gray-900 dark:text-slate-100">
         {formatNumber(point.value ?? 0)} {unitLabel}
       </div>
     </div>
@@ -56,9 +57,14 @@ export function ModelBreakdown({
   tokenMode,
 }: ModelBreakdownProps) {
   const { t } = useI18n();
+  const { isDark } = useTheme();
   if (models.length === 0) {
     return null;
   }
+
+  const gridStroke = isDark ? '#1E293B' : '#EEF0F3';
+  const axisTickColor = isDark ? '#64748B' : '#9CA3AF';
+  const cursorFill = isDark ? 'rgba(30, 41, 59, 0.55)' : 'rgba(241, 245, 249, 0.7)';
 
   return (
     <section aria-label="Model breakdown" className="space-y-6">
@@ -69,21 +75,21 @@ export function ModelBreakdown({
             {/* 模型标题行 */}
             <div className="flex flex-wrap items-baseline justify-between gap-2 px-0.5">
               <div className="flex items-baseline gap-2.5">
-                <h2 className="text-base font-semibold tracking-tight text-gray-900">
+                <h2 className="text-base font-semibold tracking-tight text-gray-900 dark:text-slate-100">
                   {item.displayName}
                 </h2>
-                <span className="font-mono text-xs text-gray-400">
+                <span className="font-mono text-xs text-gray-400 dark:text-slate-500">
                   {item.modelId}
                 </span>
               </div>
-              <div className="flex items-center gap-3 text-xs text-gray-500">
+              <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-slate-400">
                 <span className="tabular-nums">
                   {t('model.estCost', {
                     amount: formatCurrency(item.totalCost, currency),
                   })}
                 </span>
                 {item.errorCount > 0 && (
-                  <span className="tabular-nums font-medium text-rose-600">
+                  <span className="tabular-nums font-medium text-rose-600 dark:text-rose-400">
                     {t('model.failed', { count: item.errorCount })}
                   </span>
                 )}
@@ -93,12 +99,12 @@ export function ModelBreakdown({
             {/* 双栏图表卡片 */}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {/* 左栏：Requests 蓝色平滑面积折线图 */}
-              <div className="rounded-2xl border border-gray-200/70 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+              <div className="rounded-2xl border border-gray-200/70 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] dark:border-slate-800 dark:bg-[#131926]">
                 <div className="mb-4 flex items-baseline gap-2">
-                  <span className="text-sm font-medium text-gray-700">
+                  <span className="text-sm font-medium text-gray-700 dark:text-slate-200">
                     {t('model.requests')}
                   </span>
-                  <span className="tabular-nums text-sm font-medium text-gray-400">
+                  <span className="tabular-nums text-sm font-medium text-gray-400 dark:text-slate-500">
                     {formatNumber(item.totalRequests)}
                   </span>
                 </div>
@@ -115,19 +121,19 @@ export function ModelBreakdown({
                           <stop offset="100%" stopColor="#3B82F6" stopOpacity={0.02} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid vertical={false} stroke="#EEF0F3" />
+                      <CartesianGrid vertical={false} stroke={gridStroke} />
                       <XAxis
                         dataKey="label"
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fill: '#9CA3AF', fontSize: 11 }}
+                        tick={{ fill: axisTickColor, fontSize: 11 }}
                         minTickGap={28}
                         dy={4}
                       />
                       <YAxis
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fill: '#9CA3AF', fontSize: 11 }}
+                        tick={{ fill: axisTickColor, fontSize: 11 }}
                         width={42}
                         tickCount={3}
                         allowDecimals={false}
@@ -139,11 +145,11 @@ export function ModelBreakdown({
                       <Area
                         type="monotone"
                         dataKey="requests"
-                        stroke="#2563EB"
+                        stroke={isDark ? '#60A5FA' : '#2563EB'}
                         strokeWidth={1.75}
                         fill={`url(#${gradientId})`}
                         isAnimationActive={false}
-                        activeDot={{ r: 4, fill: '#2563EB', strokeWidth: 0 }}
+                        activeDot={{ r: 4, fill: isDark ? '#60A5FA' : '#2563EB', strokeWidth: 0 }}
                       />
                     </AreaChart>
                   </ResponsiveContainer>
@@ -151,17 +157,17 @@ export function ModelBreakdown({
               </div>
 
               {/* 右栏：Tokens 浅蓝圆角柱状图 */}
-              <div className="rounded-2xl border border-gray-200/70 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+              <div className="rounded-2xl border border-gray-200/70 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] dark:border-slate-800 dark:bg-[#131926]">
                 <div className="mb-4 flex items-center justify-between gap-2">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-sm font-medium text-gray-700">
+                    <span className="text-sm font-medium text-gray-700 dark:text-slate-200">
                       {t('model.tokens')}
                     </span>
-                    <span className="tabular-nums text-sm font-medium text-gray-400">
+                    <span className="tabular-nums text-sm font-medium text-gray-400 dark:text-slate-500">
                       {formatNumber(item.totalTokens)}
                     </span>
                   </div>
-                  <span className="text-[11px] text-gray-400">
+                  <span className="text-[11px] text-gray-400 dark:text-slate-500">
                     {tokenMode === 'total'
                       ? t('tokenMode.withCache')
                       : t('tokenMode.nonCached')}
@@ -175,30 +181,30 @@ export function ModelBreakdown({
                       margin={{ top: 6, right: 8, left: 0, bottom: 0 }}
                       barCategoryGap="24%"
                     >
-                      <CartesianGrid vertical={false} stroke="#EEF0F3" />
+                      <CartesianGrid vertical={false} stroke={gridStroke} />
                       <XAxis
                         dataKey="label"
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fill: '#9CA3AF', fontSize: 11 }}
+                        tick={{ fill: axisTickColor, fontSize: 11 }}
                         minTickGap={28}
                         dy={4}
                       />
                       <YAxis
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fill: '#9CA3AF', fontSize: 11 }}
+                        tick={{ fill: axisTickColor, fontSize: 11 }}
                         width={46}
                         tickCount={3}
                         tickFormatter={(v: number) => formatCompactNumber(v)}
                       />
                       <Tooltip
-                        cursor={{ fill: 'rgba(241, 245, 249, 0.7)' }}
+                        cursor={{ fill: cursorFill }}
                         content={<MiniChartTooltip unitLabel={t('model.tokensUnit')} />}
                       />
                       <Bar
                         dataKey="tokens"
-                        fill="#93C5FD"
+                        fill={isDark ? '#60A5FA' : '#93C5FD'}
                         maxBarSize={20}
                         radius={[4, 4, 0, 0]}
                         isAnimationActive={false}

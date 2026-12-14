@@ -102,15 +102,15 @@ export function TopSessionsTable({
   return (
     <section
       aria-label="Sessions and subagent attribution"
-      className="rounded-2xl border border-gray-200/70 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
+      className="rounded-2xl border border-gray-200/70 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)] dark:border-slate-800 dark:bg-[#131926]"
     >
       {/* 头部：标题 + 统计说明 + Tree/Flat 切换与展开全部 */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-6 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-6 py-4 dark:border-slate-800">
         <div className="flex flex-wrap items-baseline gap-2.5">
-          <h2 className="text-sm font-semibold text-gray-900">
+          <h2 className="text-sm font-semibold text-gray-900 dark:text-slate-100">
             {t('sessions.title')}
           </h2>
-          <span className="text-xs text-gray-400">
+          <span className="text-xs text-gray-400 dark:text-slate-500">
             {effectiveMode === 'tree' && treeNodes
               ? t('sessions.sortedByTree', {
                   mode: tokenModeLabel,
@@ -129,9 +129,9 @@ export function TopSessionsTable({
             <button
               type="button"
               onClick={handleToggleExpandAll}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-gray-200/80 bg-white px-3 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-gray-200/80 bg-white px-3 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
             >
-              <GitBranch className="h-3 w-3 text-indigo-500" />
+              <GitBranch className="h-3 w-3 text-indigo-500 dark:text-indigo-400" />
               <span>
                 {allExpanded
                   ? t('sessions.collapseAll')
@@ -144,15 +144,15 @@ export function TopSessionsTable({
             <div
               role="group"
               aria-label="Session table view mode"
-              className="flex items-center rounded-full bg-[#ECEEF2] p-0.5 text-xs font-medium"
+              className="flex items-center rounded-full bg-[#ECEEF2] p-0.5 text-xs font-medium dark:bg-[#1C2434]"
             >
               <button
                 type="button"
                 onClick={() => setViewMode('tree')}
                 className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 transition-all ${
                   effectiveMode === 'tree'
-                    ? 'bg-white text-gray-900 shadow-xs'
-                    : 'text-gray-500 hover:text-gray-800'
+                    ? 'bg-white text-gray-900 shadow-xs dark:bg-slate-700 dark:text-white'
+                    : 'text-gray-500 hover:text-gray-800 dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
               >
                 <Network className="h-3 w-3" />
@@ -163,8 +163,8 @@ export function TopSessionsTable({
                 onClick={() => setViewMode('flat')}
                 className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 transition-all ${
                   effectiveMode === 'flat'
-                    ? 'bg-white text-gray-900 shadow-xs'
-                    : 'text-gray-500 hover:text-gray-800'
+                    ? 'bg-white text-gray-900 shadow-xs dark:bg-slate-700 dark:text-white'
+                    : 'text-gray-500 hover:text-gray-800 dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
               >
                 <List className="h-3 w-3" />
@@ -177,7 +177,7 @@ export function TopSessionsTable({
             <button
               type="button"
               onClick={() => setShowAll((prev) => !prev)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-900"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-900 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
             >
               {showAll ? (
                 <>
@@ -199,7 +199,7 @@ export function TopSessionsTable({
       <div className="overflow-x-auto">
         <table className="w-full min-w-[900px] border-collapse text-left text-sm">
           <thead>
-            <tr className="border-b border-gray-100 text-xs font-medium text-gray-400">
+            <tr className="border-b border-gray-100 text-xs font-medium text-gray-400 dark:border-slate-800 dark:text-slate-500">
               <th className="py-3 pl-6 pr-3">{t('sessions.colSession')}</th>
               <th className="px-3 py-3">{t('sessions.colProject')}</th>
               <th className="px-3 py-3">{t('sessions.colModel')}</th>
@@ -212,7 +212,7 @@ export function TopSessionsTable({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-gray-100/80 text-xs text-gray-700">
+          <tbody className="divide-y divide-gray-100/80 text-xs text-gray-700 dark:divide-slate-800/80 dark:text-slate-300">
             {effectiveMode === 'tree'
               ? flattenedTreeRows.map(({ node, hasChildren, isExpanded }) => {
                   const isOutside = node.projectName === 'Outside of Project';
@@ -229,8 +229,8 @@ export function TopSessionsTable({
                     <tr
                       key={node.sessionId}
                       onClick={() => onSelectSession?.(node.sessionId)}
-                      className={`transition-colors hover:bg-[#F9FAFB] ${
-                        isChildRow ? 'bg-[#FAFBFD]/70' : ''
+                      className={`transition-colors hover:bg-[#F9FAFB] dark:hover:bg-slate-800/45 ${
+                        isChildRow ? 'bg-[#FAFBFD]/70 dark:bg-slate-900/35' : ''
                       } ${onSelectSession ? 'cursor-pointer' : ''}`}
                     >
                       <td className="max-w-[340px] py-3.5 pl-6 pr-3">
@@ -241,7 +241,7 @@ export function TopSessionsTable({
                           {isChildRow && (
                             <span
                               aria-hidden="true"
-                              className="mr-0.5 h-3.5 w-2.5 shrink-0 rounded-bl border-b border-l border-gray-300/80"
+                              className="mr-0.5 h-3.5 w-2.5 shrink-0 rounded-bl border-b border-l border-gray-300/80 dark:border-slate-700"
                             />
                           )}
 
@@ -257,7 +257,7 @@ export function TopSessionsTable({
                                 e.stopPropagation();
                                 toggleExpand(node.sessionId);
                               }}
-                              className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-200/70 hover:text-gray-900"
+                              className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-200/70 hover:text-gray-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
                             >
                               {isExpanded ? (
                                 <ChevronDown className="h-3.5 w-3.5" />
@@ -272,8 +272,8 @@ export function TopSessionsTable({
                           <span
                             className={`truncate ${
                               isChildRow
-                                ? 'font-normal text-gray-700'
-                                : 'font-medium text-gray-900'
+                                ? 'font-normal text-gray-700 dark:text-slate-300'
+                                : 'font-medium text-gray-900 dark:text-slate-100'
                             }`}
                             title={`${node.title} (${node.sessionId})`}
                           >
@@ -281,14 +281,14 @@ export function TopSessionsTable({
                           </span>
 
                           {node.agentName && (
-                            <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[10px] text-gray-500">
+                            <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[10px] text-gray-500 dark:bg-slate-800 dark:text-slate-400">
                               {node.agentName}
                             </span>
                           )}
 
                           {hasChildren && (
                             <span
-                              className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-600"
+                              className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-300"
                               title={subtreeHint}
                             >
                               {t('sessions.subagentsBadge', {
@@ -299,7 +299,7 @@ export function TopSessionsTable({
 
                           {node.subtreeErrorCount > 0 && (
                             <span
-                              className="shrink-0 rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-600"
+                              className="shrink-0 rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-600 dark:bg-rose-950/70 dark:text-rose-300"
                               title={t('drilldown.errors', {
                                 count: node.subtreeErrorCount,
                               })}
@@ -316,8 +316,8 @@ export function TopSessionsTable({
                         <span
                           className={`inline-block max-w-[150px] truncate rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                             isOutside
-                              ? 'bg-gray-100 text-gray-500'
-                              : 'bg-blue-50 text-blue-700'
+                              ? 'bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-slate-400'
+                              : 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
                           }`}
                           title={
                             node.inheritedProject
@@ -331,14 +331,14 @@ export function TopSessionsTable({
                         </span>
                       </td>
 
-                      <td className="px-3 py-3.5 text-gray-600">
+                      <td className="px-3 py-3.5 text-gray-600 dark:text-slate-400">
                         <span className="whitespace-nowrap">
                           {node.primaryModelName}
                         </span>
                       </td>
 
                       <td
-                        className="tabular-nums px-3 py-3.5 text-right font-medium text-gray-800"
+                        className="tabular-nums px-3 py-3.5 text-right font-medium text-gray-800 dark:text-slate-200"
                         title={subtreeHint}
                       >
                         {formatNumber(node.subtreeRequests)}
@@ -347,8 +347,8 @@ export function TopSessionsTable({
                       <td
                         className={`tabular-nums px-3 py-3.5 text-right ${
                           tokenMode === 'non_cached'
-                            ? 'font-semibold text-gray-900'
-                            : 'text-gray-600'
+                            ? 'font-semibold text-gray-900 dark:text-slate-100'
+                            : 'text-gray-600 dark:text-slate-400'
                         }`}
                         title={subtreeHint}
                       >
@@ -358,26 +358,26 @@ export function TopSessionsTable({
                       <td
                         className={`tabular-nums px-3 py-3.5 text-right ${
                           tokenMode === 'total'
-                            ? 'font-semibold text-gray-900'
-                            : 'text-gray-600'
+                            ? 'font-semibold text-gray-900 dark:text-slate-100'
+                            : 'text-gray-600 dark:text-slate-400'
                         }`}
                         title={subtreeHint}
                       >
                         {formatNumber(node.subtreeCacheReadTokens)}
                       </td>
 
-                      <td className="tabular-nums px-3 py-3.5 text-right text-gray-600">
+                      <td className="tabular-nums px-3 py-3.5 text-right text-gray-600 dark:text-slate-400">
                         {formatPercent(node.subtreeCacheHitRate)}
                       </td>
 
                       <td
-                        className="tabular-nums px-3 py-3.5 text-right font-medium text-gray-900"
+                        className="tabular-nums px-3 py-3.5 text-right font-medium text-gray-900 dark:text-slate-100"
                         title={subtreeHint}
                       >
                         {formatCurrency(node.subtreeCost, currency)}
                       </td>
 
-                      <td className="tabular-nums whitespace-nowrap py-3.5 pl-3 pr-6 text-right text-gray-400">
+                      <td className="tabular-nums whitespace-nowrap py-3.5 pl-3 pr-6 text-right text-gray-400 dark:text-slate-500">
                         {formatDateTime(node.subtreeLastActiveAt)}
                       </td>
                     </tr>
@@ -389,26 +389,26 @@ export function TopSessionsTable({
                     <tr
                       key={row.sessionId}
                       onClick={() => onSelectSession?.(row.sessionId)}
-                      className={`transition-colors hover:bg-[#F9FAFB] ${
+                      className={`transition-colors hover:bg-[#F9FAFB] dark:hover:bg-slate-800/45 ${
                         onSelectSession ? 'cursor-pointer' : ''
                       }`}
                     >
                       <td className="max-w-[300px] py-3.5 pl-6 pr-3">
                         <div className="flex items-center gap-2">
                           <span
-                            className="truncate font-medium text-gray-900"
+                            className="truncate font-medium text-gray-900 dark:text-slate-100"
                             title={`${row.title} (${row.sessionId})`}
                           >
                             {row.title}
                           </span>
                           {row.agentName && (
-                            <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[10px] text-gray-500">
+                            <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[10px] text-gray-500 dark:bg-slate-800 dark:text-slate-400">
                               {row.agentName}
                             </span>
                           )}
                           {row.errorCount > 0 && (
                             <span
-                              className="shrink-0 rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-600"
+                              className="shrink-0 rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-600 dark:bg-rose-950/70 dark:text-rose-300"
                               title={t('drilldown.errors', { count: row.errorCount })}
                             >
                               {t('sessions.errBadge', { count: row.errorCount })}
@@ -421,8 +421,8 @@ export function TopSessionsTable({
                         <span
                           className={`inline-block max-w-[150px] truncate rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                             isOutside
-                              ? 'bg-gray-100 text-gray-500'
-                              : 'bg-blue-50 text-blue-700'
+                              ? 'bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-slate-400'
+                              : 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
                           }`}
                           title={row.projectName}
                         >
@@ -430,21 +430,21 @@ export function TopSessionsTable({
                         </span>
                       </td>
 
-                      <td className="px-3 py-3.5 text-gray-600">
+                      <td className="px-3 py-3.5 text-gray-600 dark:text-slate-400">
                         <span className="whitespace-nowrap">
                           {row.primaryModelName}
                         </span>
                       </td>
 
-                      <td className="tabular-nums px-3 py-3.5 text-right font-medium text-gray-800">
+                      <td className="tabular-nums px-3 py-3.5 text-right font-medium text-gray-800 dark:text-slate-200">
                         {formatNumber(row.requests)}
                       </td>
 
                       <td
                         className={`tabular-nums px-3 py-3.5 text-right ${
                           tokenMode === 'non_cached'
-                            ? 'font-semibold text-gray-900'
-                            : 'text-gray-600'
+                            ? 'font-semibold text-gray-900 dark:text-slate-100'
+                            : 'text-gray-600 dark:text-slate-400'
                         }`}
                       >
                         {formatNumber(row.nonCachedTokens)}
@@ -453,22 +453,22 @@ export function TopSessionsTable({
                       <td
                         className={`tabular-nums px-3 py-3.5 text-right ${
                           tokenMode === 'total'
-                            ? 'font-semibold text-gray-900'
-                            : 'text-gray-600'
+                            ? 'font-semibold text-gray-900 dark:text-slate-100'
+                            : 'text-gray-600 dark:text-slate-400'
                         }`}
                       >
                         {formatNumber(row.cacheReadTokens)}
                       </td>
 
-                      <td className="tabular-nums px-3 py-3.5 text-right text-gray-600">
+                      <td className="tabular-nums px-3 py-3.5 text-right text-gray-600 dark:text-slate-400">
                         {formatPercent(row.cacheHitRate)}
                       </td>
 
-                      <td className="tabular-nums px-3 py-3.5 text-right font-medium text-gray-900">
+                      <td className="tabular-nums px-3 py-3.5 text-right font-medium text-gray-900 dark:text-slate-100">
                         {formatCurrency(row.estimatedCost, currency)}
                       </td>
 
-                      <td className="tabular-nums whitespace-nowrap py-3.5 pl-3 pr-6 text-right text-gray-400">
+                      <td className="tabular-nums whitespace-nowrap py-3.5 pl-3 pr-6 text-right text-gray-400 dark:text-slate-500">
                         {formatDateTime(row.lastActiveAt)}
                       </td>
                     </tr>

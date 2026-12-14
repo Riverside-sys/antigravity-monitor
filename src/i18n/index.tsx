@@ -51,6 +51,8 @@ const en = {
   'action.exportJsonDesc': 'Full filter metadata, session summaries & raw events',
   'action.exportScope': 'Scope: {mode} · {time}',
   'action.switchLangTitle': 'Switch language (中文 / English)',
+  'action.switchToDark': 'Switch to dark mode',
+  'action.switchToLight': 'Switch to light mode',
 
   // KPI Cards
   'kpi.estimatedCost': 'Estimated Cost',
@@ -302,6 +304,8 @@ const zh: Record<MessageKey, string> = {
   'action.exportJsonDesc': '完整筛选元数据、会话汇总与事件明细',
   'action.exportScope': '口径：{mode} · {time}',
   'action.switchLangTitle': '切换界面语言（中文 / English）',
+  'action.switchToDark': '切换暗黑模式',
+  'action.switchToLight': '切换浅色模式',
 
   // KPI Cards
   'kpi.estimatedCost': '估算等效费用',

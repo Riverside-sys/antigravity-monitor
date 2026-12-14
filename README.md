@@ -22,6 +22,7 @@ Track your historical token consumption, cache hit rate, model request trends, p
     - **Sessions & Subagents Tree**: Rolls up multi-level nested Teamwork / Subagent trees under their root session, automatically inherits root project ownership, and toggles between `Tree` and `Flat` views.
     - **Session Drill-Down Diagnostics**: Click any session or subagent row to slide open a diagnostic drawer featuring a step-by-step context growth & cache timeline (highlighting **Model Switches** and **Cache Miss Spikes**), session top tools, step details, and parent/child quick links.
 - **Custom Model Pricing & Currency**: Configure per-model USD/1M token rates and USD↔CNY exchange rate directly in the UI (saved locally to `data/pricing.json`).
+- **Bilingual UI & Dark Mode**: One-click **English / 中文** language switcher and **Light / Dark** theme toggle (persisted locally with zero flash on reload).
 - **One-Click Export**: Export the currently filtered view to **CSV** (with UTF-8 BOM for Excel) or **JSON**.
 - **Cross-Platform & Custom Directory Support**: Automatically detects your Antigravity directory on Windows, macOS, and Linux, plus supports custom directories via UI or environment variable.
 

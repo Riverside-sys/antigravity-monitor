@@ -37,20 +37,22 @@ export function KpiCards({ kpi, currency, tokenMode, kpiView }: KpiCardsProps) {
       className={`grid gap-4 ${gridColsClass}`}
     >
       {showCost && (
-        <div className="flex flex-col justify-between rounded-2xl border border-gray-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+        <div className="flex flex-col justify-between rounded-2xl border border-gray-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)] dark:border-slate-800 dark:bg-[#131926]">
           <div>
-            <div className="text-sm font-medium text-gray-500">
+            <div className="text-sm font-medium text-gray-500 dark:text-slate-400">
               {t('kpi.estimatedCost')}
             </div>
             <div className="mt-3 flex items-baseline gap-2">
-              <span className="tabular-nums text-[30px] leading-tight font-semibold tracking-tight text-gray-900">
+              <span className="tabular-nums text-[30px] leading-tight font-semibold tracking-tight text-gray-900 dark:text-slate-100">
                 {formatCurrency(kpi.totalCost, currency)}
               </span>
-              <span className="text-sm font-normal text-gray-400">{currency}</span>
+              <span className="text-sm font-normal text-gray-400 dark:text-slate-500">
+                {currency}
+              </span>
             </div>
           </div>
-          <div className="mt-3 text-xs text-gray-500">
-            <span className="tabular-nums font-medium text-emerald-600">
+          <div className="mt-3 text-xs text-gray-500 dark:text-slate-400">
+            <span className="tabular-nums font-medium text-emerald-600 dark:text-emerald-400">
               {t('kpi.cacheSaved', {
                 amount: formatCurrency(kpi.totalCacheSaved, currency),
               })}
@@ -60,21 +62,21 @@ export function KpiCards({ kpi, currency, tokenMode, kpiView }: KpiCardsProps) {
       )}
 
       {showCache && (
-        <div className="flex flex-col justify-between rounded-2xl border border-gray-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+        <div className="flex flex-col justify-between rounded-2xl border border-gray-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)] dark:border-slate-800 dark:bg-[#131926]">
           <div>
-            <div className="text-sm font-medium text-gray-500">
+            <div className="text-sm font-medium text-gray-500 dark:text-slate-400">
               {t('kpi.cacheActivity')}
             </div>
             <div className="mt-3 flex items-baseline gap-2">
-              <span className="tabular-nums text-[30px] leading-tight font-semibold tracking-tight text-gray-900">
+              <span className="tabular-nums text-[30px] leading-tight font-semibold tracking-tight text-gray-900 dark:text-slate-100">
                 {formatPercent(kpi.cacheHitRate)}
               </span>
-              <span className="text-sm font-normal text-gray-400">
+              <span className="text-sm font-normal text-gray-400 dark:text-slate-500">
                 {t('kpi.hitRate')}
               </span>
             </div>
           </div>
-          <div className="mt-3 text-xs text-gray-500">
+          <div className="mt-3 text-xs text-gray-500 dark:text-slate-400">
             {t('kpi.sessionsAndProjects', {
               sessions: formatNumber(kpi.activeSessions),
               projects: formatNumber(kpi.coveredProjects),
@@ -83,47 +85,47 @@ export function KpiCards({ kpi, currency, tokenMode, kpiView }: KpiCardsProps) {
         </div>
       )}
 
-      <div className="flex flex-col justify-between rounded-2xl border border-gray-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+      <div className="flex flex-col justify-between rounded-2xl border border-gray-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)] dark:border-slate-800 dark:bg-[#131926]">
         <div>
-          <div className="text-sm font-medium text-gray-500">
+          <div className="text-sm font-medium text-gray-500 dark:text-slate-400">
             {t('kpi.modelRequests')}
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="tabular-nums text-[30px] leading-tight font-semibold tracking-tight text-gray-900">
+            <span className="tabular-nums text-[30px] leading-tight font-semibold tracking-tight text-gray-900 dark:text-slate-100">
               {formatNumber(kpi.totalRequests)}
             </span>
-            <span className="text-sm font-normal text-gray-400">
+            <span className="text-sm font-normal text-gray-400 dark:text-slate-500">
               {t('kpi.requestsUnit')}
             </span>
           </div>
         </div>
         <div className="mt-3 text-xs">
           {kpi.errorCount > 0 ? (
-            <span className="tabular-nums font-medium text-rose-600">
+            <span className="tabular-nums font-medium text-rose-600 dark:text-rose-400">
               {t('kpi.failedCount', { count: formatNumber(kpi.errorCount) })}
             </span>
           ) : (
-            <span className="tabular-nums text-gray-400">
+            <span className="tabular-nums text-gray-400 dark:text-slate-500">
               {t('kpi.zeroErrors')}
             </span>
           )}
         </div>
       </div>
 
-      <div className="flex flex-col justify-between rounded-2xl border border-gray-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+      <div className="flex flex-col justify-between rounded-2xl border border-gray-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)] dark:border-slate-800 dark:bg-[#131926]">
         <div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-medium text-gray-500">
+            <span className="text-sm font-medium text-gray-500 dark:text-slate-400">
               {t('kpi.tokens')}
             </span>
-            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">
+            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500 dark:bg-slate-800 dark:text-slate-400">
               {tokenMode === 'total'
                 ? t('tokenMode.withCache')
                 : t('tokenMode.nonCached')}
             </span>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="tabular-nums text-[30px] leading-tight font-semibold tracking-tight text-gray-900">
+            <span className="tabular-nums text-[30px] leading-tight font-semibold tracking-tight text-gray-900 dark:text-slate-100">
               {formatNumber(kpi.displayTokens)}
             </span>
           </div>
@@ -131,7 +133,7 @@ export function KpiCards({ kpi, currency, tokenMode, kpiView }: KpiCardsProps) {
 
         {/* Input / Output / Cache 分项比例条 */}
         <div className="mt-3 space-y-1.5">
-          <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
+          <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-slate-800">
             {hasAnyToken && (
               <>
                 <div
@@ -146,31 +148,31 @@ export function KpiCards({ kpi, currency, tokenMode, kpiView }: KpiCardsProps) {
                 />
                 <div
                   style={{ width: `${cachePct}%` }}
-                  className="bg-sky-300 transition-all duration-300"
+                  className="bg-sky-300 transition-all duration-300 dark:bg-sky-400"
                   title={`${t('kpi.cacheShort')}: ${formatNumber(kpi.cacheReadTokens)}`}
                 />
               </>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-500">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
               {t('kpi.inShort')}{' '}
-              <span className="tabular-nums font-medium text-gray-700">
+              <span className="tabular-nums font-medium text-gray-700 dark:text-slate-200">
                 {formatCompactNumber(kpi.inputTokens)}
               </span>
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
               {t('kpi.outShort')}{' '}
-              <span className="tabular-nums font-medium text-gray-700">
+              <span className="tabular-nums font-medium text-gray-700 dark:text-slate-200">
                 {formatCompactNumber(kpi.outputTokens)}
               </span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-sky-300" />
+              <span className="h-1.5 w-1.5 rounded-full bg-sky-300 dark:bg-sky-400" />
               {t('kpi.cacheShort')}{' '}
-              <span className="tabular-nums font-medium text-gray-700">
+              <span className="tabular-nums font-medium text-gray-700 dark:text-slate-200">
                 {formatCompactNumber(kpi.cacheReadTokens)}
               </span>
             </span>

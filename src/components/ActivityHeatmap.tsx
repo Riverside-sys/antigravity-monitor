@@ -22,11 +22,11 @@ interface ActivityHeatmapProps {
 }
 
 const LEVEL_CLASSES: Record<HeatmapIntensity, string> = {
-  0: 'bg-[#EBEDF0]',
-  1: 'bg-[#DBEAFE]',
-  2: 'bg-[#93C5FD]',
-  3: 'bg-[#3B82F6]',
-  4: 'bg-[#1D4ED8]',
+  0: 'bg-[#EBEDF0] dark:bg-[#1E293B]',
+  1: 'bg-[#DBEAFE] dark:bg-[#1E3A5F]',
+  2: 'bg-[#93C5FD] dark:bg-[#1D4ED8]',
+  3: 'bg-[#3B82F6] dark:bg-[#3B82F6]',
+  4: 'bg-[#1D4ED8] dark:bg-[#60A5FA]',
 };
 
 interface HoverInfo {
@@ -62,15 +62,15 @@ export function ActivityHeatmap({
     : '';
 
   return (
-    <section className="rounded-2xl border border-gray-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+    <section className="rounded-2xl border border-gray-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)] dark:border-slate-800 dark:bg-[#131926]">
       {/* 卡片头部：标题 + 迷你徽章 + 视图胶囊切换 */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-sm font-semibold text-gray-900">
+            <h2 className="text-sm font-semibold text-gray-900 dark:text-slate-100">
               {t('heatmap.title')}
             </h2>
-            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">
+            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500 dark:bg-slate-800 dark:text-slate-400">
               {tokenMode === 'total'
                 ? t('tokenMode.includeCache')
                 : t('tokenMode.nonCached')}
@@ -78,18 +78,18 @@ export function ActivityHeatmap({
           </div>
 
           {/* 3 个核心洞察徽章 */}
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#F7F8FA] px-2.5 py-1">
-              <CalendarDays className="h-3.5 w-3.5 text-blue-600" />
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-slate-300">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#F7F8FA] px-2.5 py-1 dark:bg-[#1C2434]">
+              <CalendarDays className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
               <span>{t('heatmap.activeDays', { days: data.activeDays })}</span>
             </span>
 
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#F7F8FA] px-2.5 py-1">
-              <Flame className="h-3.5 w-3.5 text-amber-500" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#F7F8FA] px-2.5 py-1 dark:bg-[#1C2434]">
+              <Flame className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
               <span>
                 {t('heatmap.streak', { days: data.currentStreak })}
                 {data.longestStreak > data.currentStreak && (
-                  <span className="ml-1 text-gray-400">
+                  <span className="ml-1 text-gray-400 dark:text-slate-500">
                     {t('heatmap.bestStreak', { days: data.longestStreak })}
                   </span>
                 )}
@@ -97,8 +97,8 @@ export function ActivityHeatmap({
             </span>
 
             {data.peakSlot && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#F7F8FA] px-2.5 py-1">
-                <Clock className="h-3.5 w-3.5 text-indigo-500" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#F7F8FA] px-2.5 py-1 dark:bg-[#1C2434]">
+                <Clock className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
                 <span>{t('heatmap.peak', { slot: peakLabel })}</span>
               </span>
             )}
@@ -109,7 +109,7 @@ export function ActivityHeatmap({
         <div
           role="group"
           aria-label="Heatmap view mode"
-          className="flex items-center rounded-full bg-[#ECEEF2] p-1 text-xs font-medium"
+          className="flex items-center rounded-full bg-[#ECEEF2] p-1 text-xs font-medium dark:bg-[#1C2434]"
         >
           <button
             type="button"
@@ -119,8 +119,8 @@ export function ActivityHeatmap({
             }}
             className={`cursor-pointer rounded-full px-3 py-1 transition-all ${
               viewMode === 'calendar'
-                ? 'bg-white text-gray-900 shadow-xs'
-                : 'text-gray-500 hover:text-gray-800'
+                ? 'bg-white text-gray-900 shadow-xs dark:bg-slate-700 dark:text-white'
+                : 'text-gray-500 hover:text-gray-800 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             {t('heatmap.calendarView')}
@@ -133,8 +133,8 @@ export function ActivityHeatmap({
             }}
             className={`cursor-pointer rounded-full px-3 py-1 transition-all ${
               viewMode === 'hourly'
-                ? 'bg-white text-gray-900 shadow-xs'
-                : 'text-gray-500 hover:text-gray-800'
+                ? 'bg-white text-gray-900 shadow-xs dark:bg-slate-700 dark:text-white'
+                : 'text-gray-500 hover:text-gray-800 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
             {t('heatmap.hourlyView')}
@@ -226,7 +226,7 @@ export function ActivityHeatmap({
                               : 'cursor-default'
                           } ${
                             isSelected
-                              ? 'ring-2 ring-gray-900 ring-offset-1'
+                              ? 'ring-2 ring-gray-900 ring-offset-1 dark:ring-white dark:ring-offset-[#131926]'
                               : ''
                           }`}
                         />
@@ -297,11 +297,11 @@ export function ActivityHeatmap({
       </div>
 
       {/* 底部实时悬浮详情条 + 色阶图例 */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs">
-        <div className="min-h-[20px] text-gray-500">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs dark:border-slate-800">
+        <div className="min-h-[20px] text-gray-500 dark:text-slate-400">
           {hoverInfo ? (
             <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-              <strong className="font-semibold text-gray-900">
+              <strong className="font-semibold text-gray-900 dark:text-slate-100">
                 {hoverInfo.title}
               </strong>
               <span>
@@ -313,11 +313,13 @@ export function ActivityHeatmap({
               </span>
               <span>{formatCurrency(hoverInfo.cost, currency)}</span>
               {hoverInfo.clickable && (
-                <span className="text-blue-600">{t('heatmap.clickToFilter')}</span>
+                <span className="text-blue-600 dark:text-blue-400">
+                  {t('heatmap.clickToFilter')}
+                </span>
               )}
             </span>
           ) : (
-            <span className="text-gray-400">
+            <span className="text-gray-400 dark:text-slate-500">
               {viewMode === 'calendar'
                 ? t('heatmap.calendarHint')
                 : t('heatmap.hourlyHint')}
@@ -325,7 +327,7 @@ export function ActivityHeatmap({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 text-[11px] text-gray-400">
+        <div className="flex items-center gap-1.5 text-[11px] text-gray-400 dark:text-slate-500">
           <span>{t('heatmap.less')}</span>
           {([0, 1, 2, 3, 4] as HeatmapIntensity[]).map((lvl) => (
             <span
