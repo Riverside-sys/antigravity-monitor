@@ -5,11 +5,13 @@ import type {
   UsageEvent,
 } from '../types';
 import {
+  calculateCacheHitRate,
   calculateEventCost,
   getEventTokens,
+  isErrorEvent,
   isRequestEvent,
 } from './aggregate';
-import { toLocalDateKey } from './format';
+import { formatModelName, toLocalDateKey } from './format';
 
 export type HeatmapIntensity = 0 | 1 | 2 | 3 | 4;
 
@@ -490,4 +492,365 @@ export function buildToolAnalytics(
     totalRequestSteps,
     toolStepRate: totalRequestSteps > 0 ? stepsWithTools / totalRequestSteps : 0,
   };
+}
+
+export interface SessionTreeNode {
+  sessionId: string;
+  parentConversationId?: string;
+  title: string;
+  agentName: string;
+  projectName: string;
+  inheritedProject: boolean;
+  primaryModel: string;
+  primaryModelName: string;
+  depth: number;
+  descendantCount: number;
+
+  // 节点自身指标
+  ownRequests: number;
+  ownErrorCount: number;
+  ownInputTokens: number;
+  ownOutputTokens: number;
+  ownNonCachedTokens: number;
+  ownCacheReadTokens: number;
+  ownDisplayTokens: number;
+  ownCacheHitRate: number;
+  ownCost: number;
+  ownLastActiveAt: string;
+
+  // 整棵子树汇总指标（含自身与全部后代子代理）
+  subtreeRequests: number;
+  subtreeErrorCount: number;
+  subtreeInputTokens: number;
+  subtreeOutputTokens: number;
+  subtreeNonCachedTokens: number;
+  subtreeCacheReadTokens: number;
+  subtreeDisplayTokens: number;
+  subtreeCacheHitRate: number;
+  subtreeCost: number;
+  subtreeLastActiveAt: string;
+
+  children: SessionTreeNode[];
+}
+
+export interface FlattenedTreeRow {
+  node: SessionTreeNode;
+  hasChildren: boolean;
+  isExpanded: boolean;
+}
+
+interface OwnSessionAcc {
+  requests: number;
+  errorCount: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cost: number;
+  lastActiveAt: string;
+  lastActiveMs: number;
+  modelTokens: Map<string, number>;
+}
+
+/**
+ * 构建父子代理归因树：
+ * - 即使父会话在当前时间段无自身事件，只要其后代子代理有事件且父会话存在于 sessions 中，仍将其拉入树中作为容器节点，保持完整层级。
+ * - 递归汇总整棵子树的总请求、Token、缓存命中率、估算费用与后代数量。
+ */
+export function buildSessionTree(
+  filteredEvents: UsageEvent[],
+  sessions: Record<string, SessionSummary>,
+  pricing: PricingConfig,
+  tokenMode: TokenMode
+): SessionTreeNode[] {
+  const ownMap = new Map<string, OwnSessionAcc>();
+
+  for (const evt of filteredEvents) {
+    let acc = ownMap.get(evt.sessionId);
+    if (!acc) {
+      acc = {
+        requests: 0,
+        errorCount: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        cost: 0,
+        lastActiveAt: '',
+        lastActiveMs: -Infinity,
+        modelTokens: new Map<string, number>(),
+      };
+      ownMap.set(evt.sessionId, acc);
+    }
+
+    const input = Math.max(0, Number(evt.inputTokens) || 0);
+    const output = Math.max(0, Number(evt.outputTokens) || 0);
+    const cacheRead = Math.max(0, Number(evt.cacheReadTokens) || 0);
+    const displayTokens = getEventTokens(evt, tokenMode);
+    const { cost } = calculateEventCost(evt, pricing);
+
+    if (isRequestEvent(evt)) {
+      acc.requests += 1;
+    }
+    if (isErrorEvent(evt)) {
+      acc.errorCount += 1;
+    }
+    acc.inputTokens += input;
+    acc.outputTokens += output;
+    acc.cacheReadTokens += cacheRead;
+    acc.cost += cost;
+
+    if (evt.model) {
+      acc.modelTokens.set(
+        evt.model,
+        (acc.modelTokens.get(evt.model) ?? 0) + Math.max(1, displayTokens)
+      );
+    }
+
+    const ts = Date.parse(evt.createdAt);
+    if (Number.isFinite(ts) && ts >= acc.lastActiveMs) {
+      acc.lastActiveMs = ts;
+      acc.lastActiveAt = evt.createdAt;
+    }
+  }
+
+  // 向上补齐祖先会话节点（保证即使父节点在当前筛选窗口内没有新事件，层级也不中断）
+  const includedIds = new Set<string>(ownMap.keys());
+  for (const sessionId of Array.from(includedIds)) {
+    const visited = new Set<string>([sessionId]);
+    let parentId = sessions[sessionId]?.parentConversationId ?? '';
+    while (parentId && !visited.has(parentId)) {
+      visited.add(parentId);
+      if (sessions[parentId]) {
+        includedIds.add(parentId);
+        parentId = sessions[parentId].parentConversationId ?? '';
+      } else {
+        break;
+      }
+    }
+  }
+
+  // 建立节点对象
+  const nodeMap = new Map<string, SessionTreeNode>();
+  const subtreeModelTokens = new Map<string, Map<string, number>>();
+
+  for (const sessionId of includedIds) {
+    const meta = sessions[sessionId];
+    const acc = ownMap.get(sessionId);
+
+    const ownInput = acc?.inputTokens ?? 0;
+    const ownOutput = acc?.outputTokens ?? 0;
+    const ownCacheRead = acc?.cacheReadTokens ?? 0;
+    const ownNonCached = ownInput + ownOutput;
+    const ownDisplay =
+      tokenMode === 'total' ? ownNonCached + ownCacheRead : ownNonCached;
+
+    const modelCounts = new Map<string, number>();
+    if (acc) {
+      for (const [m, v] of acc.modelTokens.entries()) {
+        modelCounts.set(m, v);
+      }
+    }
+    subtreeModelTokens.set(sessionId, modelCounts);
+
+    const primaryModel = pickPrimaryModel(modelCounts);
+
+    nodeMap.set(sessionId, {
+      sessionId,
+      parentConversationId: meta?.parentConversationId,
+      title: meta?.title || `Session ${sessionId.slice(0, 8)}`,
+      agentName: meta?.agentName ?? '',
+      projectName: meta?.projectName ?? 'Outside of Project',
+      inheritedProject: Boolean(meta?.inheritedProject),
+      primaryModel,
+      primaryModelName: primaryModel ? formatModelName(primaryModel) : '—',
+      depth: 0,
+      descendantCount: 0,
+
+      ownRequests: acc?.requests ?? 0,
+      ownErrorCount: acc?.errorCount ?? 0,
+      ownInputTokens: ownInput,
+      ownOutputTokens: ownOutput,
+      ownNonCachedTokens: ownNonCached,
+      ownCacheReadTokens: ownCacheRead,
+      ownDisplayTokens: ownDisplay,
+      ownCacheHitRate: calculateCacheHitRate(ownInput, ownCacheRead),
+      ownCost: acc?.cost ?? 0,
+      ownLastActiveAt: acc?.lastActiveAt || meta?.lastActiveAt || '',
+
+      subtreeRequests: acc?.requests ?? 0,
+      subtreeErrorCount: acc?.errorCount ?? 0,
+      subtreeInputTokens: ownInput,
+      subtreeOutputTokens: ownOutput,
+      subtreeNonCachedTokens: ownNonCached,
+      subtreeCacheReadTokens: ownCacheRead,
+      subtreeDisplayTokens: ownDisplay,
+      subtreeCacheHitRate: calculateCacheHitRate(ownInput, ownCacheRead),
+      subtreeCost: acc?.cost ?? 0,
+      subtreeLastActiveAt: acc?.lastActiveAt || meta?.lastActiveAt || '',
+
+      children: [],
+    });
+  }
+
+  // 挂载父子边（跳过无效或会形成环的边）
+  const roots: SessionTreeNode[] = [];
+  for (const node of nodeMap.values()) {
+    const pid = node.parentConversationId;
+    if (pid && pid !== node.sessionId && nodeMap.has(pid) && !createsCycle(nodeMap, node.sessionId, pid)) {
+      nodeMap.get(pid)!.children.push(node);
+    } else {
+      roots.push(node);
+    }
+  }
+
+  // 递归汇总子树指标并排序
+  const rollup = (node: SessionTreeNode, depth: number): void => {
+    node.depth = depth;
+    const modelBag = subtreeModelTokens.get(node.sessionId)!;
+
+    let descendantCount = 0;
+    let requests = node.ownRequests;
+    let errorCount = node.ownErrorCount;
+    let inputTokens = node.ownInputTokens;
+    let outputTokens = node.ownOutputTokens;
+    let cacheReadTokens = node.ownCacheReadTokens;
+    let cost = node.ownCost;
+    let latestIso = node.ownLastActiveAt;
+    let latestMs = latestIso ? Date.parse(latestIso) : -Infinity;
+
+    for (const child of node.children) {
+      rollup(child, depth + 1);
+      descendantCount += 1 + child.descendantCount;
+      requests += child.subtreeRequests;
+      errorCount += child.subtreeErrorCount;
+      inputTokens += child.subtreeInputTokens;
+      outputTokens += child.subtreeOutputTokens;
+      cacheReadTokens += child.subtreeCacheReadTokens;
+      cost += child.subtreeCost;
+
+      const childMs = child.subtreeLastActiveAt
+        ? Date.parse(child.subtreeLastActiveAt)
+        : -Infinity;
+      if (Number.isFinite(childMs) && childMs > latestMs) {
+        latestMs = childMs;
+        latestIso = child.subtreeLastActiveAt;
+      }
+
+      const childBag = subtreeModelTokens.get(child.sessionId);
+      if (childBag) {
+        for (const [m, v] of childBag.entries()) {
+          modelBag.set(m, (modelBag.get(m) ?? 0) + v);
+        }
+      }
+    }
+
+    node.children.sort(compareTreeNodes);
+
+    const nonCached = inputTokens + outputTokens;
+    const displayTokens =
+      tokenMode === 'total' ? nonCached + cacheReadTokens : nonCached;
+    const primaryModel = pickPrimaryModel(modelBag);
+
+    node.descendantCount = descendantCount;
+    node.subtreeRequests = requests;
+    node.subtreeErrorCount = errorCount;
+    node.subtreeInputTokens = inputTokens;
+    node.subtreeOutputTokens = outputTokens;
+    node.subtreeNonCachedTokens = nonCached;
+    node.subtreeCacheReadTokens = cacheReadTokens;
+    node.subtreeDisplayTokens = displayTokens;
+    node.subtreeCacheHitRate = calculateCacheHitRate(inputTokens, cacheReadTokens);
+    node.subtreeCost = cost;
+    node.subtreeLastActiveAt = latestIso;
+    if (primaryModel) {
+      node.primaryModel = primaryModel;
+      node.primaryModelName = formatModelName(primaryModel);
+    }
+  };
+
+  for (const root of roots) {
+    rollup(root, 0);
+  }
+  roots.sort(compareTreeNodes);
+
+  return roots;
+}
+
+function compareTreeNodes(a: SessionTreeNode, b: SessionTreeNode): number {
+  if (b.subtreeDisplayTokens !== a.subtreeDisplayTokens) {
+    return b.subtreeDisplayTokens - a.subtreeDisplayTokens;
+  }
+  if (b.subtreeRequests !== a.subtreeRequests) {
+    return b.subtreeRequests - a.subtreeRequests;
+  }
+  return b.subtreeLastActiveAt.localeCompare(a.subtreeLastActiveAt);
+}
+
+function pickPrimaryModel(modelTokens: Map<string, number>): string {
+  let best = '';
+  let bestVal = -1;
+  for (const [model, val] of modelTokens.entries()) {
+    if (val > bestVal) {
+      bestVal = val;
+      best = model;
+    }
+  }
+  return best;
+}
+
+function createsCycle(
+  nodeMap: Map<string, SessionTreeNode>,
+  childId: string,
+  candidateParentId: string
+): boolean {
+  const visited = new Set<string>([childId]);
+  let cur: string | undefined = candidateParentId;
+  while (cur) {
+    if (visited.has(cur)) return true;
+    visited.add(cur);
+    cur = nodeMap.get(cur)?.parentConversationId;
+  }
+  return false;
+}
+
+/**
+ * 按当前展开状态把会话树拍平为表格可直接渲染的有序行列表
+ */
+export function flattenVisibleSessionTree(
+  roots: SessionTreeNode[],
+  expandedIds: Set<string>
+): FlattenedTreeRow[] {
+  const rows: FlattenedTreeRow[] = [];
+  const visit = (node: SessionTreeNode) => {
+    const hasChildren = node.children.length > 0;
+    const isExpanded = hasChildren && expandedIds.has(node.sessionId);
+    rows.push({ node, hasChildren, isExpanded });
+    if (isExpanded) {
+      for (const child of node.children) {
+        visit(child);
+      }
+    }
+  };
+  for (const root of roots) {
+    visit(root);
+  }
+  return rows;
+}
+
+/**
+ * 收集所有包含子节点的会话 ID（用于“展开全部”按钮）
+ */
+export function collectExpandableSessionIds(roots: SessionTreeNode[]): string[] {
+  const ids: string[] = [];
+  const visit = (node: SessionTreeNode) => {
+    if (node.children.length > 0) {
+      ids.push(node.sessionId);
+      for (const child of node.children) {
+        visit(child);
+      }
+    }
+  };
+  for (const root of roots) {
+    visit(root);
+  }
+  return ids;
 }

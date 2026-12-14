@@ -34,6 +34,7 @@ import {
 import { toLocalDateKey } from './utils/format';
 import {
   buildActivityHeatmap,
+  buildSessionTree,
   buildToolAnalytics,
   filterEventsByProject,
 } from './utils/insights';
@@ -194,6 +195,16 @@ export default function App() {
     if (!aggregated) return null;
     return buildToolAnalytics(aggregated.filteredEvents, pricing, tokenMode);
   }, [aggregated, pricing, tokenMode]);
+
+  const sessionTree = useMemo(() => {
+    if (!usage || !aggregated) return [];
+    return buildSessionTree(
+      aggregated.filteredEvents,
+      usage.sessions,
+      pricing,
+      tokenMode,
+    );
+  }, [usage, aggregated, pricing, tokenMode]);
 
   const selectedHeatmapDate =
     timeRange === 'custom' && customStartDate === customEndDate
@@ -482,6 +493,7 @@ export default function App() {
                     )}
                     <TopSessionsTable
                       sessions={aggregated.topSessions}
+                      treeNodes={sessionTree}
                       currency={pricing.currency}
                       tokenMode={tokenMode}
                     />

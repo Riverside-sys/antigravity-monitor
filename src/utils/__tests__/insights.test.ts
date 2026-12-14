@@ -3,8 +3,11 @@ import type { SessionSummary, UsageEvent } from '../../types';
 import { DEFAULT_PRICING_CONFIG } from '../aggregate';
 import {
   buildActivityHeatmap,
+  buildSessionTree,
   buildToolAnalytics,
+  collectExpandableSessionIds,
   filterEventsByProject,
+  flattenVisibleSessionTree,
 } from '../insights';
 
 function makeEvent(partial: Partial<UsageEvent> & { createdAt: string }): UsageEvent {
@@ -230,5 +233,133 @@ describe('insights: tool analytics', () => {
     expect(stats.items).toEqual([]);
     expect(stats.totalToolCalls).toBe(0);
     expect(stats.toolStepRate).toBe(0);
+  });
+});
+
+describe('insights: session parent-child attribution tree', () => {
+  it('rolls up multi-level Teamwork subagent trees and preserves container parents without own events', () => {
+    const sessions: Record<string, SessionSummary> = {
+      root: {
+        sessionId: 'root',
+        title: 'Main Task',
+        workspaceUris: ['d:/proj'],
+        projectName: 'proj',
+        lastActiveAt: '2026-12-14T10:00:00Z',
+        firstActiveAt: '2026-12-14T10:00:00Z',
+        hasTranscript: true,
+        nestingDepth: 0,
+        rootSessionId: 'root',
+      },
+      lead: {
+        sessionId: 'lead',
+        title: '[teamwork] lead',
+        agentName: 'teamwork',
+        parentConversationId: 'root',
+        workspaceUris: ['d:/proj'],
+        projectName: 'proj',
+        inheritedProject: true,
+        lastActiveAt: '2026-12-14T10:05:00Z',
+        firstActiveAt: '2026-12-14T10:01:00Z',
+        hasTranscript: true,
+        nestingDepth: 1,
+        rootSessionId: 'root',
+      },
+      worker1: {
+        sessionId: 'worker1',
+        title: '[teamwork_worker] w1',
+        agentName: 'teamwork_worker',
+        parentConversationId: 'lead',
+        workspaceUris: ['d:/proj'],
+        projectName: 'proj',
+        inheritedProject: true,
+        lastActiveAt: '2026-12-14T10:10:00Z',
+        firstActiveAt: '2026-12-14T10:06:00Z',
+        hasTranscript: true,
+        nestingDepth: 2,
+        rootSessionId: 'root',
+      },
+      solo: {
+        sessionId: 'solo',
+        title: 'Solo Chat',
+        workspaceUris: [],
+        projectName: 'Outside of Project',
+        lastActiveAt: '2026-12-14T11:00:00Z',
+        firstActiveAt: '2026-12-14T11:00:00Z',
+        hasTranscript: true,
+        nestingDepth: 0,
+        rootSessionId: 'solo',
+      },
+    };
+
+    // Intentionally give `lead` NO events in current window to verify container preservation
+    const events: UsageEvent[] = [
+      makeEvent({
+        id: 'root:1',
+        sessionId: 'root',
+        createdAt: '2026-12-14T10:00:00Z',
+        inputTokens: 1000,
+        outputTokens: 200,
+        cacheReadTokens: 0,
+      }),
+      makeEvent({
+        id: 'worker1:1',
+        sessionId: 'worker1',
+        createdAt: '2026-12-14T10:10:00Z',
+        inputTokens: 3000,
+        outputTokens: 500,
+        cacheReadTokens: 6000,
+      }),
+      makeEvent({
+        id: 'solo:1',
+        sessionId: 'solo',
+        createdAt: '2026-12-14T11:00:00Z',
+        inputTokens: 500,
+        outputTokens: 100,
+        cacheReadTokens: 0,
+      }),
+    ];
+
+    const roots = buildSessionTree(
+      events,
+      sessions,
+      DEFAULT_PRICING_CONFIG,
+      'non_cached'
+    );
+
+    // 2 root sessions: root (subtree non_cached = 1200 + 3500 = 4700) ranked above solo (600)
+    expect(roots).toHaveLength(2);
+    expect(roots[0].sessionId).toBe('root');
+    expect(roots[0].descendantCount).toBe(2);
+    expect(roots[0].ownNonCachedTokens).toBe(1200);
+    expect(roots[0].subtreeNonCachedTokens).toBe(4700);
+    expect(roots[0].subtreeCacheReadTokens).toBe(6000);
+    // subtree hit rate = 6000 / (1000 + 3000 + 6000) = 0.6
+    expect(roots[0].subtreeCacheHitRate).toBeCloseTo(0.6, 5);
+    expect(roots[0].subtreeRequests).toBe(2);
+    expect(roots[0].subtreeLastActiveAt).toBe('2026-12-14T10:10:00Z');
+
+    // Container node `lead` is preserved at depth 1 with worker1 at depth 2
+    expect(roots[0].children).toHaveLength(1);
+    const leadNode = roots[0].children[0];
+    expect(leadNode.sessionId).toBe('lead');
+    expect(leadNode.depth).toBe(1);
+    expect(leadNode.ownRequests).toBe(0);
+    expect(leadNode.subtreeRequests).toBe(1);
+    expect(leadNode.children[0].sessionId).toBe('worker1');
+    expect(leadNode.children[0].depth).toBe(2);
+
+    // Flatten with collapsed vs expanded
+    const collapsedRows = flattenVisibleSessionTree(roots, new Set());
+    expect(collapsedRows.map((r) => r.node.sessionId)).toEqual(['root', 'solo']);
+
+    const allExpandable = collectExpandableSessionIds(roots);
+    expect(allExpandable).toEqual(['root', 'lead']);
+    const expandedRows = flattenVisibleSessionTree(roots, new Set(allExpandable));
+    expect(expandedRows.map((r) => r.node.sessionId)).toEqual([
+      'root',
+      'lead',
+      'worker1',
+      'solo',
+    ]);
   });
 });
