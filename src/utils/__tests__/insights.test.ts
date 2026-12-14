@@ -3,6 +3,7 @@ import type { SessionSummary, UsageEvent } from '../../types';
 import { DEFAULT_PRICING_CONFIG } from '../aggregate';
 import {
   buildActivityHeatmap,
+  buildSessionDrilldown,
   buildSessionTree,
   buildToolAnalytics,
   collectExpandableSessionIds,
@@ -361,5 +362,108 @@ describe('insights: session parent-child attribution tree', () => {
       'worker1',
       'solo',
     ]);
+  });
+});
+
+describe('insights: session drilldown diagnostics', () => {
+  it('detects model switches, cache miss spikes, peak context, tool usage, and parent/child links', () => {
+    const sessions: Record<string, SessionSummary> = {
+      parent1: {
+        sessionId: 'parent1',
+        title: 'Root Session',
+        workspaceUris: ['d:/app'],
+        projectName: 'app',
+        lastActiveAt: '2026-12-14T10:15:00Z',
+        firstActiveAt: '2026-12-14T10:00:00Z',
+        hasTranscript: true,
+      },
+      child1: {
+        sessionId: 'child1',
+        title: '[teamwork_worker] child1',
+        agentName: 'teamwork_worker',
+        parentConversationId: 'parent1',
+        workspaceUris: ['d:/app'],
+        projectName: 'app',
+        inheritedProject: true,
+        lastActiveAt: '2026-12-14T10:12:00Z',
+        firstActiveAt: '2026-12-14T10:05:00Z',
+        hasTranscript: true,
+      },
+    };
+
+    const events: UsageEvent[] = [
+      // Step 1: cold start (should NOT trigger cacheMissSpike)
+      makeEvent({
+        id: 'parent1:1',
+        sessionId: 'parent1',
+        stepIndex: 1,
+        createdAt: '2026-12-14T10:00:00Z',
+        model: 'gemini-4-neon-high',
+        inputTokens: 10000,
+        cacheReadTokens: 0,
+        outputTokens: 300,
+        toolCallsCount: 1,
+        toolNames: ['read_file'],
+      }),
+      // Step 2: high cache hit (90%)
+      makeEvent({
+        id: 'parent1:2',
+        sessionId: 'parent1',
+        stepIndex: 2,
+        createdAt: '2026-12-14T10:02:00Z',
+        model: 'gemini-4-neon-high',
+        inputTokens: 1200,
+        cacheReadTokens: 10800,
+        outputTokens: 400,
+        toolCallsCount: 2,
+        toolNames: ['read_file', 'edit_file'],
+      }),
+      // Step 3: model switch + cache miss spike (0% cache hit, 14000 fresh input)
+      makeEvent({
+        id: 'parent1:3',
+        sessionId: 'parent1',
+        stepIndex: 3,
+        createdAt: '2026-12-14T10:05:00Z',
+        model: 'gemini-4-hydrogen-high',
+        inputTokens: 14000,
+        cacheReadTokens: 0,
+        outputTokens: 600,
+        toolCallsCount: 1,
+        toolNames: ['run_command'],
+      }),
+    ];
+
+    const detail = buildSessionDrilldown(
+      'parent1',
+      events,
+      sessions,
+      DEFAULT_PRICING_CONFIG,
+      'non_cached'
+    );
+
+    expect(detail).not.toBeNull();
+    expect(detail!.totalRequests).toBe(3);
+    expect(detail!.peakContextTokens).toBe(14000);
+    expect(detail!.modelSwitches).toBe(1);
+    expect(detail!.cacheMissSpikes).toBe(1);
+    expect(detail!.durationMs).toBe(5 * 60 * 1000);
+    expect(detail!.steps[0].cacheMissSpike).toBe(false);
+    expect(detail!.steps[1].modelChanged).toBe(false);
+    expect(detail!.steps[2].modelChanged).toBe(true);
+    expect(detail!.steps[2].cacheMissSpike).toBe(true);
+    expect(detail!.toolAnalytics.totalToolCalls).toBe(4);
+    expect(detail!.toolAnalytics.items[0].name).toBe('read_file');
+    expect(detail!.childSessions).toHaveLength(1);
+    expect(detail!.childSessions[0].sessionId).toBe('child1');
+    expect(detail!.parentSession).toBeNull();
+
+    const childDetail = buildSessionDrilldown(
+      'child1',
+      events,
+      sessions,
+      DEFAULT_PRICING_CONFIG,
+      'non_cached'
+    );
+    expect(childDetail?.parentSession?.sessionId).toBe('parent1');
   });
 });

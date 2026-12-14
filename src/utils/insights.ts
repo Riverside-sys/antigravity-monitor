@@ -854,3 +854,245 @@ export function collectExpandableSessionIds(roots: SessionTreeNode[]): string[] 
   }
   return ids;
 }
+
+export interface SessionDrilldownStep {
+  id: string;
+  stepIndex: number;
+  stepLabel: string;
+  createdAt: string;
+  model: string;
+  modelName: string;
+  inputTokens: number;
+  cacheReadTokens: number;
+  outputTokens: number;
+  contextTokens: number; // inputTokens + cacheReadTokens
+  displayTokens: number;
+  cacheHitRate: number;
+  cost: number;
+  cacheSaved: number;
+  toolNames: string[];
+  isError: boolean;
+  error?: string;
+  modelChanged: boolean;
+  cacheMissSpike: boolean;
+}
+
+export interface RelatedSessionLink {
+  sessionId: string;
+  title: string;
+  agentName: string;
+}
+
+export interface SessionDrilldownData {
+  sessionId: string;
+  title: string;
+  projectName: string;
+  inheritedProject: boolean;
+  agentName: string;
+  firstActiveAt: string;
+  lastActiveAt: string;
+  durationMs: number;
+  totalRequests: number;
+  errorCount: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  displayTokens: number;
+  peakContextTokens: number;
+  cacheHitRate: number;
+  totalCost: number;
+  cacheSaved: number;
+  modelSwitches: number;
+  cacheMissSpikes: number;
+  modelsUsed: string[];
+  steps: SessionDrilldownStep[];
+  toolAnalytics: ToolAnalyticsData;
+  parentSession: RelatedSessionLink | null;
+  childSessions: RelatedSessionLink[];
+}
+
+/**
+ * 构建单会话下钻诊断数据：
+ * - 按 stepIndex 升序还原逐轮上下文膨胀曲线（input + cacheRead + output）
+ * - 自动标注模型切换节点（modelChanged）与缓存骤降异常点（cacheMissSpike）
+ * - 汇总本会话 Top 工具分布与直接父/子会话快捷跳转关系
+ */
+export function buildSessionDrilldown(
+  sessionId: string,
+  allEvents: UsageEvent[],
+  sessions: Record<string, SessionSummary>,
+  pricing: PricingConfig,
+  tokenMode: TokenMode
+): SessionDrilldownData | null {
+  const meta = sessions[sessionId];
+  const sessionEvents = allEvents
+    .filter((evt) => evt.sessionId === sessionId)
+    .sort((a, b) => {
+      if (a.stepIndex !== b.stepIndex) return a.stepIndex - b.stepIndex;
+      return a.createdAt.localeCompare(b.createdAt);
+    });
+
+  if (!meta && sessionEvents.length === 0) {
+    return null;
+  }
+
+  let totalRequests = 0;
+  let errorCount = 0;
+  let totalInput = 0;
+  let totalOutput = 0;
+  let totalCacheRead = 0;
+  let peakContextTokens = 0;
+  let totalCost = 0;
+  let totalCacheSaved = 0;
+  let modelSwitches = 0;
+  let cacheMissSpikes = 0;
+  const modelsUsedSet = new Set<string>();
+
+  let prevModel = '';
+  let prevContext = 0;
+  let prevHitRate = 0;
+
+  const steps: SessionDrilldownStep[] = [];
+
+  for (const evt of sessionEvents) {
+    const input = Math.max(0, Number(evt.inputTokens) || 0);
+    const output = Math.max(0, Number(evt.outputTokens) || 0);
+    const cacheRead = Math.max(0, Number(evt.cacheReadTokens) || 0);
+    const contextTokens = input + cacheRead;
+    const displayTokens = getEventTokens(evt, tokenMode);
+    const hitRate = calculateCacheHitRate(input, cacheRead);
+    const { cost, cacheSaved } = calculateEventCost(evt, pricing);
+    const errFlag = isErrorEvent(evt);
+    const model = (evt.model ?? '').trim();
+
+    if (isRequestEvent(evt)) {
+      totalRequests += 1;
+    }
+    if (errFlag) {
+      errorCount += 1;
+    }
+    totalInput += input;
+    totalOutput += output;
+    totalCacheRead += cacheRead;
+    totalCost += cost;
+    totalCacheSaved += cacheSaved;
+    if (contextTokens > peakContextTokens) {
+      peakContextTokens = contextTokens;
+    }
+    if (model) {
+      modelsUsedSet.add(model);
+    }
+
+    const modelChanged = Boolean(model && prevModel && model !== prevModel);
+    if (modelChanged) {
+      modelSwitches += 1;
+    }
+
+    // 缓存骤降检测：上一步已建立一定上下文 (>=4K) 且缓存命中率较高 (>=35%)，
+    // 本步命中率骤降超过 40 个百分点且未命中新增输入 >= 4K 时标记为 Cache Miss Spike
+    const cacheMissSpike =
+      prevContext >= 4000 &&
+      prevHitRate >= 0.35 &&
+      input >= 4000 &&
+      prevHitRate - hitRate >= 0.4;
+    if (cacheMissSpike) {
+      cacheMissSpikes += 1;
+    }
+
+    const toolNames = Array.isArray(evt.toolNames)
+      ? evt.toolNames.filter((n) => typeof n === 'string' && n.trim().length > 0)
+      : [];
+
+    steps.push({
+      id: evt.id,
+      stepIndex: evt.stepIndex,
+      stepLabel: `#${evt.stepIndex}`,
+      createdAt: evt.createdAt,
+      model,
+      modelName: model ? formatModelName(model) : '—',
+      inputTokens: input,
+      cacheReadTokens: cacheRead,
+      outputTokens: output,
+      contextTokens,
+      displayTokens,
+      cacheHitRate: hitRate,
+      cost,
+      cacheSaved,
+      toolNames,
+      isError: errFlag,
+      ...(evt.error ? { error: evt.error } : {}),
+      modelChanged,
+      cacheMissSpike,
+    });
+
+    if (model) {
+      prevModel = model;
+    }
+    if (contextTokens > 0) {
+      prevContext = contextTokens;
+      prevHitRate = hitRate;
+    }
+  }
+
+  const firstActiveAt =
+    sessionEvents[0]?.createdAt || meta?.firstActiveAt || '';
+  const lastActiveAt =
+    sessionEvents[sessionEvents.length - 1]?.createdAt || meta?.lastActiveAt || '';
+  const startMs = firstActiveAt ? Date.parse(firstActiveAt) : NaN;
+  const endMs = lastActiveAt ? Date.parse(lastActiveAt) : NaN;
+  const durationMs =
+    Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs
+      ? endMs - startMs
+      : 0;
+
+  const parentId = meta?.parentConversationId;
+  const parentMeta = parentId ? sessions[parentId] : undefined;
+  const parentSession: RelatedSessionLink | null = parentMeta
+    ? {
+        sessionId: parentMeta.sessionId,
+        title: parentMeta.title,
+        agentName: parentMeta.agentName ?? '',
+      }
+    : null;
+
+  const childSessions: RelatedSessionLink[] = Object.values(sessions)
+    .filter((s) => s.parentConversationId === sessionId)
+    .sort((a, b) => a.firstActiveAt.localeCompare(b.firstActiveAt))
+    .map((s) => ({
+      sessionId: s.sessionId,
+      title: s.title,
+      agentName: s.agentName ?? '',
+    }));
+
+  const nonCached = totalInput + totalOutput;
+  const displayTokens =
+    tokenMode === 'total' ? nonCached + totalCacheRead : nonCached;
+
+  return {
+    sessionId,
+    title: meta?.title || `Session ${sessionId.slice(0, 8)}`,
+    projectName: meta?.projectName || 'Outside of Project',
+    inheritedProject: Boolean(meta?.inheritedProject),
+    agentName: meta?.agentName ?? '',
+    firstActiveAt,
+    lastActiveAt,
+    durationMs,
+    totalRequests,
+    errorCount,
+    inputTokens: totalInput,
+    outputTokens: totalOutput,
+    cacheReadTokens: totalCacheRead,
+    displayTokens,
+    peakContextTokens,
+    cacheHitRate: calculateCacheHitRate(totalInput, totalCacheRead),
+    totalCost,
+    cacheSaved: totalCacheSaved,
+    modelSwitches,
+    cacheMissSpikes,
+    modelsUsed: Array.from(modelsUsedSet),
+    steps,
+    toolAnalytics: buildToolAnalytics(sessionEvents, pricing, tokenMode),
+    parentSession,
+    childSessions,
+  };
+}

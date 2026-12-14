@@ -6,6 +6,7 @@ import { KpiCards } from './components/KpiCards';
 import { MainTrendChart } from './components/MainTrendChart';
 import { ModelBreakdown } from './components/ModelBreakdown';
 import { PricingModal } from './components/PricingModal';
+import { SessionDrilldownDrawer } from './components/SessionDrilldownDrawer';
 import { ToolAnalyticsCard } from './components/ToolAnalyticsCard';
 import { TopBar } from './components/TopBar';
 import { TopSessionsTable } from './components/TopSessionsTable';
@@ -34,6 +35,7 @@ import {
 import { toLocalDateKey } from './utils/format';
 import {
   buildActivityHeatmap,
+  buildSessionDrilldown,
   buildSessionTree,
   buildToolAnalytics,
   filterEventsByProject,
@@ -78,10 +80,11 @@ export default function App() {
   const [trendMetric, setTrendMetric] = useState<TrendMetric>('cost');
   const [trendGroupBy, setTrendGroupBy] = useState<TrendGroupBy>('model');
 
-  // 自动刷新与弹窗
+  // 自动刷新与弹窗 / 抽屉
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [pricingModalOpen, setPricingModalOpen] = useState(false);
   const [dataDirModalOpen, setDataDirModalOpen] = useState(false);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
 
   const isFetchingRef = useRef(false);
 
@@ -205,6 +208,17 @@ export default function App() {
       tokenMode,
     );
   }, [usage, aggregated, pricing, tokenMode]);
+
+  const drilldownData = useMemo(() => {
+    if (!usage || !selectedSessionId) return null;
+    return buildSessionDrilldown(
+      selectedSessionId,
+      usage.events,
+      usage.sessions,
+      pricing,
+      tokenMode,
+    );
+  }, [usage, selectedSessionId, pricing, tokenMode]);
 
   const selectedHeatmapDate =
     timeRange === 'custom' && customStartDate === customEndDate
@@ -496,6 +510,7 @@ export default function App() {
                       treeNodes={sessionTree}
                       currency={pricing.currency}
                       tokenMode={tokenMode}
+                      onSelectSession={setSelectedSessionId}
                     />
                   </>
                 )}
@@ -515,6 +530,15 @@ export default function App() {
           </>
         )}
       </div>
+
+      {/* 单会话诊断下钻抽屉 */}
+      <SessionDrilldownDrawer
+        data={drilldownData}
+        currency={pricing.currency}
+        tokenMode={tokenMode}
+        onClose={() => setSelectedSessionId(null)}
+        onSelectSession={setSelectedSessionId}
+      />
 
       {/* 数据目录配置弹窗 */}
       <DataDirModal

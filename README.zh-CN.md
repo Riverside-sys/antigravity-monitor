@@ -14,10 +14,13 @@
 - **100% 本地只读，保护隐私**：直接读取你电脑上的 `~/.gemini/antigravity` 日志目录，不联网、不上传任何数据，也绝不修改 Antigravity 原始文件。
 - **灵活的 Token 统计口径**：默认展示 **非缓存 Token（`Input + Output`）**，顶部一键切换 **含缓存读取（`+ Cache Read`）**，实时联动 KPI 卡片、所有图表与数据导出。
 - **费用估算与缓存效率双视角**：同时展示估算等效费用（附带“缓存已节省金额”）、缓存命中率与活跃会话数、模型请求次数及 Token 分布比例条，并支持在 `All KPIs` / `Cost` / `Cache` 视图间一键切换。
-- **高颜值交互式图表**：
-  - 主趋势堆叠柱状图（选 `Today` 自动按小时聚合，多日范围按天聚合），支持切换 `Cost` / `Tokens` / `Requests` 指标与 `By Model` / `By Project` 分组，附带悬浮明细 Tooltip。
-  - 按模型拆分的双栏详情卡片：左栏 Requests 平滑面积折线图，右栏 Tokens 柱状图。
-  - 高消耗会话排行表（Top Sessions），一眼定位最耗 Token 的项目与对话。
+- **双 Tab 视图（`Overview` 总览 / `Insights` 深度洞察）**：
+  - **`Overview` 总览**：主趋势堆叠柱状图（选 `Today` 自动按小时聚合，多日范围按天聚合，支持 `Cost` / `Tokens` / `Requests` 与 `By Model` / `By Project` 切换），以及按模型拆分的双栏卡片（左 Requests 面积折线图 + 右 Tokens 柱状图）。
+  - **`Insights` 深度洞察**：
+    - **双视图活跃度热力图**：支持在 **近 16 周日历热力图**（点击有数据的日期方格即可快捷筛选该日）与 **7×24 星期×小时时段矩阵** 间切换，附带活跃天数、连续 Streak 与峰值时段徽章。
+    - **全局工具调用分析**：按调用次数或平均上下文大小（`Input + Cache Read`）统计高频工具排行，并按权重分摊估算费用。
+    - **父子代理树状归因表**：将嵌套的 Teamwork / Subagent 多层子代理自动归并至根主会话并继承所属项目，支持 `Tree` 树状折叠展开与 `Flat` 平铺视图一键切换。
+    - **单会话诊断抽屉**：点击任意会话或子代理行即可从右侧滑出完整诊断抽屉——查看逐轮上下文膨胀曲线（自动标注 **模型切换** 与 **缓存骤降 Cache Miss Spike** 节点）、本会话 Top 工具分布、逐轮步骤明细以及父/子会话快速跳转。
 - **自定义单价与汇率**：点击右上角 **`Pricing`** 即可随时修改各模型每百万 Token 单价并切换 `CNY` / `USD`（保存在本地 `data/pricing.json`）。
 - **一键导出明细**：支持将当前筛选条件与统计口径下的数据导出为 **CSV**（带 UTF-8 BOM，Excel 打开不乱码）或 **JSON**。
 - **跨平台自动识别 + 自定义目录**：Windows / macOS / Linux 开箱自动定位目录，也支持通过界面或环境变量指定任意路径。
@@ -34,7 +37,7 @@
 
 ```bash
 # 1. 克隆仓库到本地
-git clone https://github.com/<你的用户名>/antigravity-monitor.git
+git clone https://github.com/Riverside-sys/antigravity-monitor.git
 cd antigravity-monitor
 
 # 2. 安装依赖
