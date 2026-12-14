@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, RotateCcw, X } from 'lucide-react';
+import { useI18n } from '../i18n';
 import type { CurrencyCode, ModelPrice, PricingConfig } from '../types';
 import {
   DEFAULT_PRICING_CONFIG,
@@ -22,6 +23,7 @@ export function PricingModal({
   discoveredModels,
   onSave,
 }: PricingModalProps) {
+  const { t } = useI18n();
   const [currency, setCurrency] = useState<CurrencyCode>(pricing.currency);
   const [usdToCnyRate, setUsdToCnyRate] = useState<string>(
     String(pricing.usdToCnyRate),
@@ -92,7 +94,7 @@ export function PricingModal({
     const trimmed = newModelId.trim();
     if (!trimmed) return;
     if (models[trimmed]) {
-      setErrorMsg(`模型 "${trimmed}" 已在列表中`);
+      setErrorMsg(t('pricing.errModelExists', { id: trimmed }));
       return;
     }
     setModels((prev) => ({
@@ -126,7 +128,7 @@ export function PricingModal({
 
     const rate = Number(usdToCnyRate);
     if (!Number.isFinite(rate) || rate <= 0) {
-      setErrorMsg('USD → CNY 汇率必须是大于 0 的有效数字');
+      setErrorMsg(t('pricing.errInvalidRate'));
       return;
     }
 
@@ -139,7 +141,7 @@ export function PricingModal({
         !Number.isFinite(price.outputPer1M) ||
         price.outputPer1M < 0
       ) {
-        setErrorMsg(`模型 ${id} 的单价必须为大于或等于 0 的数字`);
+        setErrorMsg(t('pricing.errInvalidPrice', { id }));
         return;
       }
     }
@@ -153,7 +155,7 @@ export function PricingModal({
       });
       onClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : '保存单价配置失败');
+      setErrorMsg(err instanceof Error ? err.message : t('pricing.errSaveFailed'));
     } finally {
       setSaving(false);
     }
@@ -174,10 +176,10 @@ export function PricingModal({
               id="pricing-modal-title"
               className="text-base font-semibold text-gray-900"
             >
-              Pricing & Currency Settings
+              {t('pricing.title')}
             </h2>
             <p className="mt-0.5 text-xs text-gray-500">
-              配置展示币种、汇率与各模型单价（单位：USD / 1M Tokens），保存后立即持久化到本地
+              {t('pricing.subtitle')}
             </p>
           </div>
           <button
@@ -198,7 +200,7 @@ export function PricingModal({
             <div className="grid grid-cols-1 gap-4 rounded-2xl bg-[#F7F8FA] p-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium text-gray-600">
-                  展示币种
+                  {t('pricing.currencyLabel')}
                 </label>
                 <div className="mt-2 inline-flex rounded-full bg-gray-200/80 p-1 text-xs font-medium">
                   <button
@@ -231,7 +233,7 @@ export function PricingModal({
                   htmlFor="usd-to-cny-rate"
                   className="block text-xs font-medium text-gray-600"
                 >
-                  USD → CNY 汇率
+                  {t('pricing.rateLabel')}
                 </label>
                 <input
                   id="usd-to-cny-rate"
@@ -249,7 +251,7 @@ export function PricingModal({
             <div>
               <div className="mb-2.5 flex items-center justify-between">
                 <span className="text-xs font-medium text-gray-600">
-                  模型单价表（USD / 1M Tokens）
+                  {t('pricing.tableTitle')}
                 </span>
                 <button
                   type="button"
@@ -257,7 +259,7 @@ export function PricingModal({
                   className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-gray-500 hover:text-gray-800"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  <span>恢复默认参考价</span>
+                  <span>{t('pricing.resetDefaults')}</span>
                 </button>
               </div>
 
@@ -265,10 +267,18 @@ export function PricingModal({
                 <table className="w-full min-w-[560px] border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-gray-100 bg-[#F9FAFB] text-gray-500">
-                      <th className="py-2.5 pl-4 pr-2 font-medium">Model</th>
-                      <th className="px-2 py-2.5 font-medium">Input ($/1M)</th>
-                      <th className="px-2 py-2.5 font-medium">Cache Read ($/1M)</th>
-                      <th className="py-2.5 pl-2 pr-4 font-medium">Output ($/1M)</th>
+                      <th className="py-2.5 pl-4 pr-2 font-medium">
+                        {t('pricing.colModel')}
+                      </th>
+                      <th className="px-2 py-2.5 font-medium">
+                        {t('pricing.colInput')}
+                      </th>
+                      <th className="px-2 py-2.5 font-medium">
+                        {t('pricing.colCacheRead')}
+                      </th>
+                      <th className="py-2.5 pl-2 pr-4 font-medium">
+                        {t('pricing.colOutput')}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -338,7 +348,7 @@ export function PricingModal({
               <div className="mt-3 flex items-center gap-2">
                 <input
                   type="text"
-                  placeholder="添加未列出的模型 ID（如 gemini-4-pro-high）"
+                  placeholder={t('pricing.addPlaceholder')}
                   value={newModelId}
                   onChange={(e) => setNewModelId(e.target.value)}
                   onKeyDown={(e) => {
@@ -355,7 +365,7 @@ export function PricingModal({
                   className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  <span>添加模型</span>
+                  <span>{t('pricing.addModel')}</span>
                 </button>
               </div>
             </div>
@@ -375,14 +385,14 @@ export function PricingModal({
               disabled={saving}
               className="cursor-pointer rounded-full border border-gray-200 bg-white px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
             >
-              取消
+              {t('pricing.cancel')}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="cursor-pointer rounded-full bg-[#111827] px-5 py-2 text-xs font-medium text-white transition-colors hover:bg-black disabled:opacity-50"
             >
-              {saving ? '保存中...' : '保存配置'}
+              {saving ? t('pricing.saving') : t('pricing.save')}
             </button>
           </div>
         </form>

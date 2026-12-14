@@ -6,10 +6,12 @@ import {
   FileJson,
   FileSpreadsheet,
   FolderCog,
+  Languages,
   LayoutDashboard,
   RefreshCw,
   SlidersHorizontal,
 } from 'lucide-react';
+import { useI18n, type MessageKey } from '../i18n';
 import type {
   CurrencyCode,
   DashboardTab,
@@ -49,18 +51,18 @@ interface TopBarProps {
   hasData: boolean;
 }
 
-const TIME_OPTIONS: Array<{ value: TimeRangePreset; label: string }> = [
-  { value: 'today', label: 'Today' },
-  { value: '7d', label: 'Last 7 days' },
-  { value: '30d', label: 'Last 30 days' },
-  { value: 'all', label: 'All time' },
-  { value: 'custom', label: 'Custom' },
+const TIME_OPTIONS: Array<{ value: TimeRangePreset; labelKey: MessageKey }> = [
+  { value: 'today', labelKey: 'time.today' },
+  { value: '7d', labelKey: 'time.7d' },
+  { value: '30d', labelKey: 'time.30d' },
+  { value: 'all', labelKey: 'time.all' },
+  { value: 'custom', labelKey: 'time.custom' },
 ];
 
-const KPI_VIEW_OPTIONS: Array<{ value: KpiViewMode; label: string }> = [
-  { value: 'all', label: 'All KPIs' },
-  { value: 'cost', label: 'Cost' },
-  { value: 'cache', label: 'Cache' },
+const KPI_VIEW_OPTIONS: Array<{ value: KpiViewMode; labelKey: MessageKey }> = [
+  { value: 'all', labelKey: 'kpiView.all' },
+  { value: 'cost', labelKey: 'kpiView.cost' },
+  { value: 'cache', labelKey: 'kpiView.cache' },
 ];
 
 export function TopBar({
@@ -92,6 +94,7 @@ export function TopBar({
   onExportJson,
   hasData,
 }: TopBarProps) {
+  const { locale, toggleLocale, t } = useI18n();
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null);
 
@@ -115,7 +118,8 @@ export function TopBar({
     };
   }, [exportMenuOpen]);
 
-  const timeLabel = TIME_OPTIONS.find((t) => t.value === timeRange)?.label ?? 'Last 7 days';
+  const timeOpt = TIME_OPTIONS.find((item) => item.value === timeRange);
+  const timeLabel = timeOpt ? t(timeOpt.labelKey) : t('time.7d');
 
   return (
     <header className="space-y-3">
@@ -138,7 +142,7 @@ export function TopBar({
             }`}
           >
             <LayoutDashboard className="h-3.5 w-3.5" />
-            <span>Overview</span>
+            <span>{t('tab.overview')}</span>
           </button>
           <button
             type="button"
@@ -152,12 +156,24 @@ export function TopBar({
             }`}
           >
             <Activity className="h-3.5 w-3.5" />
-            <span>Insights</span>
+            <span>{t('tab.insights')}</span>
           </button>
         </div>
 
         {/* 右侧操作区 */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 中/英语言切换 */}
+          <button
+            type="button"
+            onClick={toggleLocale}
+            title={t('action.switchLangTitle')}
+            aria-label={t('action.switchLangTitle')}
+            className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-gray-200/80 bg-white px-3 text-xs font-medium text-gray-700 shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:border-gray-300 hover:text-gray-900"
+          >
+            <Languages className="h-3.5 w-3.5 text-gray-500" />
+            <span>{locale === 'zh' ? 'EN' : '中文'}</span>
+          </button>
+
           {/* 30 秒静默自动刷新开关 + 手动刷新 */}
           <div className="flex h-9 items-center rounded-full border border-gray-200/80 bg-white pl-3 pr-1 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
             <button
@@ -165,8 +181,10 @@ export function TopBar({
               onClick={onAutoRefreshToggle}
               title={
                 autoRefresh
-                  ? `已开启每 30 秒静默刷新（上次更新 ${formatTimeOnly(lastUpdatedAt)}）`
-                  : '自动刷新已暂停，点击开启'
+                  ? t('action.autoRefreshOnTitle', {
+                      time: formatTimeOnly(lastUpdatedAt),
+                    })
+                  : t('action.autoRefreshOffTitle')
               }
               className="flex cursor-pointer items-center gap-1.5 pr-2 text-xs font-medium text-gray-600 hover:text-gray-900"
             >
@@ -176,7 +194,7 @@ export function TopBar({
                 }`}
               />
               <span className="hidden md:inline">
-                {autoRefresh ? '30s Auto' : 'Paused'}
+                {autoRefresh ? t('action.autoRefresh') : t('action.paused')}
               </span>
             </button>
             <span className="h-3.5 w-px bg-gray-200" aria-hidden="true" />
@@ -185,7 +203,9 @@ export function TopBar({
               onClick={onManualRefresh}
               disabled={isRefreshing}
               aria-label="Refresh usage data"
-              title={`立即刷新（上次更新 ${formatTimeOnly(lastUpdatedAt)}）`}
+              title={t('action.refreshNowTitle', {
+                time: formatTimeOnly(lastUpdatedAt),
+              })}
               className="ml-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
             >
               <RefreshCw
@@ -200,14 +220,14 @@ export function TopBar({
             onClick={onOpenDataDir}
             title={
               dataRoot
-                ? `当前数据目录：${dataRoot}（点击更改）`
-                : '配置 Antigravity 本地数据目录'
+                ? t('action.dataDirTitle', { path: dataRoot })
+                : t('action.dataDirDefaultTitle')
             }
-            aria-label="Configure Antigravity data directory"
+            aria-label={t('action.dataDirDefaultTitle')}
             className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-gray-200/80 bg-white px-3 text-sm font-medium text-gray-700 shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:border-gray-300 hover:text-gray-900"
           >
             <FolderCog className="h-3.5 w-3.5 text-gray-500" />
-            <span className="hidden lg:inline">Data Dir</span>
+            <span className="hidden lg:inline">{t('action.dataDir')}</span>
           </button>
 
           {/* Pricing 设置按钮 */}
@@ -217,7 +237,7 @@ export function TopBar({
             className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-gray-200/80 bg-white px-3.5 text-sm font-medium text-gray-700 shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:border-gray-300 hover:text-gray-900"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-gray-500" />
-            <span>Pricing</span>
+            <span>{t('action.pricing')}</span>
             <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">
               {currency}
             </span>
@@ -232,7 +252,7 @@ export function TopBar({
               className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#111827] px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-black disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>Export</span>
+              <span>{t('action.export')}</span>
             </button>
 
             {exportMenuOpen && (
@@ -247,9 +267,11 @@ export function TopBar({
                 >
                   <FileSpreadsheet className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
                   <div>
-                    <div className="text-sm font-medium text-gray-900">Export CSV</div>
+                    <div className="text-sm font-medium text-gray-900">
+                      {t('action.exportCsv')}
+                    </div>
                     <div className="text-xs text-gray-500">
-                      UTF-8 BOM 明细表，Excel 直接打开
+                      {t('action.exportCsvDesc')}
                     </div>
                   </div>
                 </button>
@@ -263,15 +285,22 @@ export function TopBar({
                 >
                   <FileJson className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
                   <div>
-                    <div className="text-sm font-medium text-gray-900">Export JSON</div>
+                    <div className="text-sm font-medium text-gray-900">
+                      {t('action.exportJson')}
+                    </div>
                     <div className="text-xs text-gray-500">
-                      完整筛选元数据、会话汇总与事件明细
+                      {t('action.exportJsonDesc')}
                     </div>
                   </div>
                 </button>
                 <div className="mt-1 border-t border-gray-100 px-3 py-2 text-[11px] text-gray-400">
-                  口径：{tokenMode === 'total' ? '含缓存总 Token' : '非缓存 Token'} ·{' '}
-                  {timeLabel}
+                  {t('action.exportScope', {
+                    mode:
+                      tokenMode === 'total'
+                        ? t('tokenMode.withCache')
+                        : t('tokenMode.nonCached'),
+                    time: timeLabel,
+                  })}
                 </div>
               </div>
             )}
@@ -283,7 +312,9 @@ export function TopBar({
       <div className="flex flex-wrap items-center gap-2.5">
         {/* Time 胶囊 */}
         <div className="relative flex h-9 items-center rounded-full border border-gray-200/80 bg-white px-3.5 text-sm shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:border-gray-300">
-          <span className="text-xs font-medium text-gray-400">Time</span>
+          <span className="text-xs font-medium text-gray-400">
+            {t('filter.time')}
+          </span>
           <span className="mx-2.5 h-3.5 w-px bg-gray-200" aria-hidden="true" />
           <div className="relative flex items-center">
             <select
@@ -294,7 +325,7 @@ export function TopBar({
             >
               {TIME_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </option>
               ))}
             </select>
@@ -325,7 +356,9 @@ export function TopBar({
 
         {/* Project 胶囊 */}
         <div className="relative flex h-9 items-center rounded-full border border-gray-200/80 bg-white px-3.5 text-sm shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:border-gray-300">
-          <span className="text-xs font-medium text-gray-400">Project</span>
+          <span className="text-xs font-medium text-gray-400">
+            {t('filter.project')}
+          </span>
           <span className="mx-2.5 h-3.5 w-px bg-gray-200" aria-hidden="true" />
           <div className="relative flex items-center">
             <select
@@ -334,7 +367,7 @@ export function TopBar({
               onChange={(e) => onProjectChange(e.target.value)}
               className="max-w-[180px] cursor-pointer appearance-none truncate bg-transparent pr-5 text-sm font-medium text-gray-900 focus:outline-none"
             >
-              <option value="ALL">All Projects</option>
+              <option value="ALL">{t('filter.allProjects')}</option>
               {projects.map((proj) => (
                 <option key={proj} value={proj}>
                   {proj}
@@ -350,7 +383,7 @@ export function TopBar({
           role="group"
           aria-label="Token counting mode"
           className="flex h-9 items-center rounded-full bg-[#ECEEF2] p-1 text-xs font-medium"
-          title="切换 Token 统计口径：默认仅非缓存 (Input + Output)，或含缓存读取 (+ Cache Read)"
+          title={t('tokenMode.tooltip')}
         >
           <button
             type="button"
@@ -361,7 +394,7 @@ export function TopBar({
                 : 'text-gray-500 hover:text-gray-800'
             }`}
           >
-            Non-cached
+            {t('tokenMode.nonCached')}
           </button>
           <button
             type="button"
@@ -372,7 +405,7 @@ export function TopBar({
                 : 'text-gray-500 hover:text-gray-800'
             }`}
           >
-            Include Cache
+            {t('tokenMode.includeCache')}
           </button>
         </div>
 
@@ -394,7 +427,7 @@ export function TopBar({
                     : 'text-gray-500 hover:text-gray-800'
                 }`}
               >
-                {opt.label}
+                {t(opt.labelKey)}
               </button>
             ))}
           </div>

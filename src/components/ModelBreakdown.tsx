@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { useI18n } from '../i18n';
 import type { CurrencyCode, TokenMode } from '../types';
 import type { ModelBreakdownItem } from '../utils/aggregate';
 import {
@@ -54,6 +55,7 @@ export function ModelBreakdown({
   currency,
   tokenMode,
 }: ModelBreakdownProps) {
+  const { t } = useI18n();
   if (models.length === 0) {
     return null;
   }
@@ -76,11 +78,13 @@ export function ModelBreakdown({
               </div>
               <div className="flex items-center gap-3 text-xs text-gray-500">
                 <span className="tabular-nums">
-                  Est. {formatCurrency(item.totalCost, currency)}
+                  {t('model.estCost', {
+                    amount: formatCurrency(item.totalCost, currency),
+                  })}
                 </span>
                 {item.errorCount > 0 && (
                   <span className="tabular-nums font-medium text-rose-600">
-                    {item.errorCount} failed
+                    {t('model.failed', { count: item.errorCount })}
                   </span>
                 )}
               </div>
@@ -92,7 +96,7 @@ export function ModelBreakdown({
               <div className="rounded-2xl border border-gray-200/70 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
                 <div className="mb-4 flex items-baseline gap-2">
                   <span className="text-sm font-medium text-gray-700">
-                    Requests
+                    {t('model.requests')}
                   </span>
                   <span className="tabular-nums text-sm font-medium text-gray-400">
                     {formatNumber(item.totalRequests)}
@@ -130,7 +134,7 @@ export function ModelBreakdown({
                         tickFormatter={(v: number) => formatCompactNumber(v)}
                       />
                       <Tooltip
-                        content={<MiniChartTooltip unitLabel="requests" />}
+                        content={<MiniChartTooltip unitLabel={t('model.requestsUnit')} />}
                       />
                       <Area
                         type="monotone"
@@ -151,14 +155,16 @@ export function ModelBreakdown({
                 <div className="mb-4 flex items-center justify-between gap-2">
                   <div className="flex items-baseline gap-2">
                     <span className="text-sm font-medium text-gray-700">
-                      Tokens
+                      {t('model.tokens')}
                     </span>
                     <span className="tabular-nums text-sm font-medium text-gray-400">
                       {formatNumber(item.totalTokens)}
                     </span>
                   </div>
                   <span className="text-[11px] text-gray-400">
-                    {tokenMode === 'total' ? 'With Cache' : 'Non-cached'}
+                    {tokenMode === 'total'
+                      ? t('tokenMode.withCache')
+                      : t('tokenMode.nonCached')}
                   </span>
                 </div>
 
@@ -188,7 +194,7 @@ export function ModelBreakdown({
                       />
                       <Tooltip
                         cursor={{ fill: 'rgba(241, 245, 249, 0.7)' }}
-                        content={<MiniChartTooltip unitLabel="tokens" />}
+                        content={<MiniChartTooltip unitLabel={t('model.tokensUnit')} />}
                       />
                       <Bar
                         dataKey="tokens"

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   FolderCog,
-  AlertTriangle,
   RotateCcw,
   X,
 } from 'lucide-react';
+import { useI18n, type MessageKey } from '../i18n';
 import type { DataSourceConfig } from '../types';
 
 interface DataDirModalProps {
@@ -15,10 +16,10 @@ interface DataDirModalProps {
   onSave: (customDataRoot: string) => Promise<void>;
 }
 
-const SOURCE_LABELS: Record<DataSourceConfig['source'], string> = {
-  config: 'Custom (UI)',
-  env: 'ENV (ANTIGRAVITY_DATA_DIR)',
-  default: 'Default (~/.gemini/antigravity)',
+const SOURCE_LABEL_KEYS: Record<DataSourceConfig['source'], MessageKey> = {
+  config: 'dataDir.sourceConfig',
+  env: 'dataDir.sourceEnv',
+  default: 'dataDir.sourceDefault',
 };
 
 export function DataDirModal({
@@ -27,6 +28,7 @@ export function DataDirModal({
   config,
   onSave,
 }: DataDirModalProps) {
+  const { t } = useI18n();
   const [inputPath, setInputPath] = useState('');
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -60,7 +62,7 @@ export function DataDirModal({
       onClose();
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : '保存数据目录配置失败'
+        err instanceof Error ? err.message : t('dataDir.errSaveFailed')
       );
     } finally {
       setSaving(false);
@@ -93,11 +95,9 @@ export function DataDirModal({
                 id="data-dir-modal-title"
                 className="text-base font-semibold text-gray-900"
               >
-                Antigravity 数据目录
+                {t('dataDir.title')}
               </h2>
-              <p className="text-xs text-gray-500">
-                100% 本地只读，默认自动识别当前系统的 ~/.gemini/antigravity
-              </p>
+              <p className="text-xs text-gray-500">{t('dataDir.subtitle')}</p>
             </div>
           </div>
           <button
@@ -117,9 +117,11 @@ export function DataDirModal({
           {config && (
             <div className="rounded-xl border border-gray-200/80 bg-[#F7F8FA] p-3.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium text-gray-500">当前生效目录</span>
+                <span className="font-medium text-gray-500">
+                  {t('dataDir.activeDir')}
+                </span>
                 <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-gray-600 shadow-2xs">
-                  {SOURCE_LABELS[config.source]}
+                  {t(SOURCE_LABEL_KEYS[config.source])}
                 </span>
               </div>
               <div className="mt-1.5 break-all font-mono text-[12px] text-gray-900">
@@ -130,7 +132,7 @@ export function DataDirModal({
                   <>
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                     <span className="text-emerald-700">
-                      已检测到 brain 会话日志目录
+                      {t('dataDir.brainDetected')}
                     </span>
                   </>
                 ) : (
@@ -138,8 +140,8 @@ export function DataDirModal({
                     <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
                     <span className="text-amber-700">
                       {config.exists
-                        ? '目录存在，但未找到 brain 子目录'
-                        : '该目录不存在，请在下方指定正确的 Antigravity 数据目录'}
+                        ? t('dataDir.brainMissing')
+                        : t('dataDir.dirMissing')}
                     </span>
                   </>
                 )}
@@ -153,7 +155,7 @@ export function DataDirModal({
               htmlFor="custom-data-root-input"
               className="block text-xs font-medium text-gray-700"
             >
-              自定义 Antigravity 数据目录（留空则使用环境变量或默认路径）
+              {t('dataDir.inputLabel')}
             </label>
             <input
               id="custom-data-root-input"
@@ -166,19 +168,7 @@ export function DataDirModal({
               className="mt-1.5 w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 font-mono text-xs text-gray-900 transition-colors focus:border-blue-500 focus:outline-none"
             />
             <p className="mt-1.5 text-[11px] leading-relaxed text-gray-400">
-              支持 Windows / macOS / Linux 绝对路径及{' '}
-              <code className="rounded bg-gray-100 px-1 py-0.5 text-gray-600">
-                ~
-              </code>{' '}
-              缩写；也可在启动前通过环境变量{' '}
-              <code className="rounded bg-gray-100 px-1 py-0.5 text-gray-600">
-                ANTIGRAVITY_DATA_DIR
-              </code>{' '}
-              指定。配置仅保存在本地{' '}
-              <code className="rounded bg-gray-100 px-1 py-0.5 text-gray-600">
-                data/config.json
-              </code>
-              。
+              {t('dataDir.inputHint')}
             </p>
           </div>
 
@@ -198,7 +188,7 @@ export function DataDirModal({
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3.5 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span>恢复默认</span>
+            <span>{t('dataDir.resetDefault')}</span>
           </button>
 
           <div className="flex items-center gap-2">
@@ -208,7 +198,7 @@ export function DataDirModal({
               disabled={saving}
               className="cursor-pointer rounded-full px-4 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-100"
             >
-              取消
+              {t('dataDir.cancel')}
             </button>
             <button
               type="button"
@@ -216,7 +206,7 @@ export function DataDirModal({
               disabled={saving}
               className="cursor-pointer rounded-full bg-[#111827] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-black disabled:opacity-50"
             >
-              {saving ? '保存中...' : '保存并重新扫描'}
+              {saving ? t('dataDir.saving') : t('dataDir.saveRescan')}
             </button>
           </div>
         </div>

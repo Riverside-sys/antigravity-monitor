@@ -8,6 +8,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { useI18n, type MessageKey } from '../i18n';
 import type {
   CurrencyCode,
   TokenMode,
@@ -37,15 +38,15 @@ interface MainTrendChartProps {
   onGroupByChange: (groupBy: TrendGroupBy) => void;
 }
 
-const METRIC_OPTIONS: Array<{ value: TrendMetric; label: string }> = [
-  { value: 'cost', label: 'Cost' },
-  { value: 'tokens', label: 'Tokens' },
-  { value: 'requests', label: 'Requests' },
+const METRIC_OPTIONS: Array<{ value: TrendMetric; labelKey: MessageKey }> = [
+  { value: 'cost', labelKey: 'trend.metricCost' },
+  { value: 'tokens', labelKey: 'trend.metricTokens' },
+  { value: 'requests', labelKey: 'trend.metricRequests' },
 ];
 
-const GROUP_OPTIONS: Array<{ value: TrendGroupBy; label: string }> = [
-  { value: 'model', label: 'By Model' },
-  { value: 'project', label: 'By Project' },
+const GROUP_OPTIONS: Array<{ value: TrendGroupBy; labelKey: MessageKey }> = [
+  { value: 'model', labelKey: 'trend.byModel' },
+  { value: 'project', labelKey: 'trend.byProject' },
 ];
 
 function formatMetricValue(
@@ -93,6 +94,7 @@ interface CustomTooltipProps {
   metric: TrendMetric;
   groupBy: TrendGroupBy;
   currency: CurrencyCode;
+  noActivityLabel: string;
 }
 
 function CustomTrendTooltip({
@@ -101,6 +103,7 @@ function CustomTrendTooltip({
   metric,
   groupBy,
   currency,
+  noActivityLabel,
 }: CustomTooltipProps) {
   if (!active || !payload || payload.length === 0) {
     return null;
@@ -150,7 +153,7 @@ function CustomTrendTooltip({
           })}
         </div>
       ) : (
-        <div className="mt-1.5 text-xs text-gray-400">No activity</div>
+        <div className="mt-1.5 text-xs text-gray-400">{noActivityLabel}</div>
       )}
     </div>
   );
@@ -225,6 +228,7 @@ export function MainTrendChart({
   groupBy,
   onGroupByChange,
 }: MainTrendChartProps) {
+  const { t } = useI18n();
   const activeGroupKeys = groupBy === 'model' ? modelKeys : projectKeys;
 
   const chartData: ChartRow[] = useMemo(() => {
@@ -244,10 +248,15 @@ export function MainTrendChart({
 
   const headerTitle =
     metric === 'cost'
-      ? `Cost (${currency})`
+      ? t('trend.costTitle', { currency })
       : metric === 'tokens'
-        ? `Tokens (${tokenMode === 'total' ? 'With Cache' : 'Non-cached'})`
-        : 'Model Requests';
+        ? t('trend.tokensTitle', {
+            mode:
+              tokenMode === 'total'
+                ? t('tokenMode.withCache')
+                : t('tokenMode.nonCached'),
+          })
+        : t('trend.requestsTitle');
 
   const headerValue =
     metric === 'cost'
@@ -288,7 +297,7 @@ export function MainTrendChart({
                     : 'text-gray-500 hover:text-gray-800'
                 }`}
               >
-                {opt.label}
+                {t(opt.labelKey)}
               </button>
             ))}
           </div>
@@ -310,7 +319,7 @@ export function MainTrendChart({
                     : 'text-gray-500 hover:text-gray-800'
                 }`}
               >
-                {opt.label}
+                {t(opt.labelKey)}
               </button>
             ))}
           </div>
@@ -349,6 +358,7 @@ export function MainTrendChart({
                   metric={metric}
                   groupBy={groupBy}
                   currency={currency}
+                  noActivityLabel={t('trend.noActivity')}
                 />
               }
             />

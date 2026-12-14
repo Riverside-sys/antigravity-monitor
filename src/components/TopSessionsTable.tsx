@@ -7,6 +7,7 @@ import {
   List,
   Network,
 } from 'lucide-react';
+import { useI18n } from '../i18n';
 import type { CurrencyCode, SessionViewMode, TokenMode } from '../types';
 import type { SessionBreakdownRow } from '../utils/aggregate';
 import {
@@ -38,6 +39,7 @@ export function TopSessionsTable({
   tokenMode,
   onSelectSession,
 }: TopSessionsTableProps) {
+  const { t } = useI18n();
   const hasTreeData = Boolean(treeNodes && treeNodes.length > 0);
   const [viewMode, setViewMode] = useState<SessionViewMode>('tree');
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
@@ -92,6 +94,11 @@ export function TopSessionsTable({
     }
   };
 
+  const tokenModeLabel =
+    tokenMode === 'total'
+      ? t('tokenMode.withCache')
+      : t('tokenMode.nonCached');
+
   return (
     <section
       aria-label="Sessions and subagent attribution"
@@ -101,13 +108,19 @@ export function TopSessionsTable({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-6 py-4">
         <div className="flex flex-wrap items-baseline gap-2.5">
           <h2 className="text-sm font-semibold text-gray-900">
-            Sessions & Subagents
+            {t('sessions.title')}
           </h2>
           <span className="text-xs text-gray-400">
-            按{tokenMode === 'total' ? '含缓存总 Token' : '非缓存 Token'}排序 ·{' '}
             {effectiveMode === 'tree' && treeNodes
-              ? `${treeNodes.length} 个主会话（共 ${sessions.length} 个活跃会话）`
-              : `共 ${sessions.length} 个会话`}
+              ? t('sessions.sortedByTree', {
+                  mode: tokenModeLabel,
+                  roots: treeNodes.length,
+                  total: sessions.length,
+                })
+              : t('sessions.sortedByFlat', {
+                  mode: tokenModeLabel,
+                  total: sessions.length,
+                })}
           </span>
         </div>
 
@@ -119,7 +132,11 @@ export function TopSessionsTable({
               className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-gray-200/80 bg-white px-3 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900"
             >
               <GitBranch className="h-3 w-3 text-indigo-500" />
-              <span>{allExpanded ? '全部收起' : '展开子代理'}</span>
+              <span>
+                {allExpanded
+                  ? t('sessions.collapseAll')
+                  : t('sessions.expandSubagents')}
+              </span>
             </button>
           )}
 
@@ -139,7 +156,7 @@ export function TopSessionsTable({
                 }`}
               >
                 <Network className="h-3 w-3" />
-                <span>Tree</span>
+                <span>{t('sessions.treeView')}</span>
               </button>
               <button
                 type="button"
@@ -151,7 +168,7 @@ export function TopSessionsTable({
                 }`}
               >
                 <List className="h-3 w-3" />
-                <span>Flat</span>
+                <span>{t('sessions.flatView')}</span>
               </button>
             </div>
           )}
@@ -164,12 +181,12 @@ export function TopSessionsTable({
             >
               {showAll ? (
                 <>
-                  <span>收起至 Top {DEFAULT_LIMIT}</span>
+                  <span>{t('sessions.collapseTop', { limit: DEFAULT_LIMIT })}</span>
                   <ChevronUp className="h-3.5 w-3.5" />
                 </>
               ) : (
                 <>
-                  <span>查看全部 {totalCount} 个</span>
+                  <span>{t('sessions.viewAll', { count: totalCount })}</span>
                   <ChevronDown className="h-3.5 w-3.5" />
                 </>
               )}
@@ -183,15 +200,15 @@ export function TopSessionsTable({
         <table className="w-full min-w-[900px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-gray-100 text-xs font-medium text-gray-400">
-              <th className="py-3 pl-6 pr-3">Session</th>
-              <th className="px-3 py-3">Project</th>
-              <th className="px-3 py-3">Primary Model</th>
-              <th className="px-3 py-3 text-right">Requests</th>
-              <th className="px-3 py-3 text-right">Non-cached</th>
-              <th className="px-3 py-3 text-right">Cache Read</th>
-              <th className="px-3 py-3 text-right">Hit Rate</th>
-              <th className="px-3 py-3 text-right">Est. Cost</th>
-              <th className="py-3 pl-3 pr-6 text-right">Last Active</th>
+              <th className="py-3 pl-6 pr-3">{t('sessions.colSession')}</th>
+              <th className="px-3 py-3">{t('sessions.colProject')}</th>
+              <th className="px-3 py-3">{t('sessions.colModel')}</th>
+              <th className="px-3 py-3 text-right">{t('sessions.colRequests')}</th>
+              <th className="px-3 py-3 text-right">{t('sessions.colNonCached')}</th>
+              <th className="px-3 py-3 text-right">{t('sessions.colCacheRead')}</th>
+              <th className="px-3 py-3 text-right">{t('sessions.colHitRate')}</th>
+              <th className="px-3 py-3 text-right">{t('sessions.colEstCost')}</th>
+              <th className="py-3 pl-3 pr-6 text-right">{t('sessions.colLastActive')}</th>
             </tr>
           </thead>
 
@@ -202,7 +219,10 @@ export function TopSessionsTable({
                   const isChildRow = node.depth > 0;
                   const indentPx = Math.min(node.depth, 5) * 20;
                   const subtreeHint = hasChildren
-                    ? `整棵子树汇总（含自身 ${formatNumber(node.ownRequests)} req + ${node.descendantCount} 个子代理）`
+                    ? t('sessions.subtreeHint', {
+                        own: formatNumber(node.ownRequests),
+                        descendants: node.descendantCount,
+                      })
                     : undefined;
 
                   return (
@@ -271,16 +291,22 @@ export function TopSessionsTable({
                               className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-600"
                               title={subtreeHint}
                             >
-                              +{node.descendantCount} subagents
+                              {t('sessions.subagentsBadge', {
+                                count: node.descendantCount,
+                              })}
                             </span>
                           )}
 
                           {node.subtreeErrorCount > 0 && (
                             <span
                               className="shrink-0 rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-600"
-                              title={`${node.subtreeErrorCount} errors`}
+                              title={t('drilldown.errors', {
+                                count: node.subtreeErrorCount,
+                              })}
                             >
-                              {node.subtreeErrorCount} err
+                              {t('sessions.errBadge', {
+                                count: node.subtreeErrorCount,
+                              })}
                             </span>
                           )}
                         </div>
@@ -295,7 +321,9 @@ export function TopSessionsTable({
                           }`}
                           title={
                             node.inheritedProject
-                              ? `${node.projectName}（继承自主会话项目）`
+                              ? t('sessions.inheritedProjectHint', {
+                                  project: node.projectName,
+                                })
                               : node.projectName
                           }
                         >
@@ -381,9 +409,9 @@ export function TopSessionsTable({
                           {row.errorCount > 0 && (
                             <span
                               className="shrink-0 rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-600"
-                              title={`${row.errorCount} errors`}
+                              title={t('drilldown.errors', { count: row.errorCount })}
                             >
-                              {row.errorCount} err
+                              {t('sessions.errBadge', { count: row.errorCount })}
                             </span>
                           )}
                         </div>

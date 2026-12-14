@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CalendarDays, Clock, Flame } from 'lucide-react';
+import { useI18n } from '../i18n';
 import type { CurrencyCode, HeatmapViewMode, TokenMode } from '../types';
 import {
   formatCompactNumber,
@@ -36,6 +37,8 @@ interface HoverInfo {
   clickable?: boolean;
 }
 
+const WEEKDAY_LABELS_ZH = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'] as const;
+
 export function ActivityHeatmap({
   data,
   currency,
@@ -43,13 +46,20 @@ export function ActivityHeatmap({
   selectedDateKey,
   onSelectDate,
 }: ActivityHeatmapProps) {
+  const { locale, t } = useI18n();
   const [viewMode, setViewMode] = useState<HeatmapViewMode>('calendar');
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
+
+  const weekdayLabels = locale === 'zh' ? WEEKDAY_LABELS_ZH : WEEKDAY_LABELS;
 
   const monthLabelByWeek = new Map<number, string>();
   for (const item of data.monthLabels) {
     monthLabelByWeek.set(item.weekIndex, item.label);
   }
+
+  const peakLabel = data.peakSlot
+    ? `${weekdayLabels[data.peakSlot.dayOfWeek]} ${String(data.peakSlot.hour).padStart(2, '0')}:00`
+    : '';
 
   return (
     <section className="rounded-2xl border border-gray-200/70 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
@@ -58,10 +68,12 @@ export function ActivityHeatmap({
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-sm font-semibold text-gray-900">
-              Activity Heatmap
+              {t('heatmap.title')}
             </h2>
             <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">
-              {tokenMode === 'total' ? 'Include Cache' : 'Non-cached'}
+              {tokenMode === 'total'
+                ? t('tokenMode.includeCache')
+                : t('tokenMode.nonCached')}
             </span>
           </div>
 
@@ -69,25 +81,16 @@ export function ActivityHeatmap({
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
             <span className="inline-flex items-center gap-1 rounded-full bg-[#F7F8FA] px-2.5 py-1">
               <CalendarDays className="h-3.5 w-3.5 text-blue-600" />
-              <span>
-                Active{' '}
-                <strong className="font-semibold text-gray-800">
-                  {data.activeDays}
-                </strong>{' '}
-                days
-              </span>
+              <span>{t('heatmap.activeDays', { days: data.activeDays })}</span>
             </span>
 
             <span className="inline-flex items-center gap-1 rounded-full bg-[#F7F8FA] px-2.5 py-1">
               <Flame className="h-3.5 w-3.5 text-amber-500" />
               <span>
-                Streak{' '}
-                <strong className="font-semibold text-gray-800">
-                  {data.currentStreak}d
-                </strong>
+                {t('heatmap.streak', { days: data.currentStreak })}
                 {data.longestStreak > data.currentStreak && (
                   <span className="ml-1 text-gray-400">
-                    (Best {data.longestStreak}d)
+                    {t('heatmap.bestStreak', { days: data.longestStreak })}
                   </span>
                 )}
               </span>
@@ -96,12 +99,7 @@ export function ActivityHeatmap({
             {data.peakSlot && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#F7F8FA] px-2.5 py-1">
                 <Clock className="h-3.5 w-3.5 text-indigo-500" />
-                <span>
-                  Peak{' '}
-                  <strong className="font-semibold text-gray-800">
-                    {data.peakSlot.label}
-                  </strong>
-                </span>
+                <span>{t('heatmap.peak', { slot: peakLabel })}</span>
               </span>
             )}
           </div>
@@ -125,7 +123,7 @@ export function ActivityHeatmap({
                 : 'text-gray-500 hover:text-gray-800'
             }`}
           >
-            Calendar (16w)
+            {t('heatmap.calendarView')}
           </button>
           <button
             type="button"
@@ -139,7 +137,7 @@ export function ActivityHeatmap({
                 : 'text-gray-500 hover:text-gray-800'
             }`}
           >
-            Peak Hours (7×24)
+            {t('heatmap.hourlyView')}
           </button>
         </div>
       </div>
@@ -170,7 +168,7 @@ export function ActivityHeatmap({
             {/* 7 行星期 × 16 列周网格 */}
             <div className="flex gap-2">
               <div className="grid w-8 shrink-0 grid-rows-7 gap-1.5 text-[11px] text-gray-400">
-                {WEEKDAY_LABELS.map((day, idx) => (
+                {weekdayLabels.map((day, idx) => (
                   <div key={day} className="flex h-4 items-center leading-none">
                     {idx % 2 === 0 ? day : ''}
                   </div>
@@ -261,9 +259,9 @@ export function ActivityHeatmap({
             {/* 7 行星期 × 24 小时矩阵 */}
             <div className="space-y-1">
               {data.hourlyMatrix.map((row, dow) => (
-                <div key={WEEKDAY_LABELS[dow]} className="flex items-center gap-2">
+                <div key={weekdayLabels[dow]} className="flex items-center gap-2">
                   <span className="w-8 shrink-0 text-[11px] text-gray-400">
-                    {WEEKDAY_LABELS[dow]}
+                    {weekdayLabels[dow]}
                   </span>
                   <div
                     className="grid flex-1 gap-1"
@@ -276,14 +274,14 @@ export function ActivityHeatmap({
                           key={`${dow}-${cell.hour}`}
                           onMouseEnter={() =>
                             setHoverInfo({
-                              title: `${WEEKDAY_LABELS[dow]} ${hh}:00 – ${hh}:59`,
+                              title: `${weekdayLabels[dow]} ${hh}:00 – ${hh}:59`,
                               tokens: cell.tokens,
                               requests: cell.requests,
                               cost: cell.cost,
                             })
                           }
                           onMouseLeave={() => setHoverInfo(null)}
-                          aria-label={`${WEEKDAY_LABELS[dow]} ${hh}:00: ${formatNumber(cell.tokens)} tokens`}
+                          aria-label={`${weekdayLabels[dow]} ${hh}:00: ${formatNumber(cell.tokens)} tokens`}
                           className={`h-5 w-full rounded-[4px] transition-transform hover:scale-110 ${
                             LEVEL_CLASSES[cell.level]
                           }`}
@@ -307,33 +305,35 @@ export function ActivityHeatmap({
                 {hoverInfo.title}
               </strong>
               <span>
-                {formatCompactNumber(hoverInfo.tokens)} tokens (
+                {formatCompactNumber(hoverInfo.tokens)} {t('model.tokensUnit')} (
                 {formatNumber(hoverInfo.tokens)})
               </span>
-              <span>{hoverInfo.requests} requests</span>
+              <span>
+                {hoverInfo.requests} {t('model.requestsUnit')}
+              </span>
               <span>{formatCurrency(hoverInfo.cost, currency)}</span>
               {hoverInfo.clickable && (
-                <span className="text-blue-600">· 点击筛选该日</span>
+                <span className="text-blue-600">{t('heatmap.clickToFilter')}</span>
               )}
             </span>
           ) : (
             <span className="text-gray-400">
               {viewMode === 'calendar'
-                ? '悬停方格查看当日用量，点击有数据的日期可快捷筛选该日'
-                : '按当前时间与项目筛选统计一周内各时段活跃强度（本地时间）'}
+                ? t('heatmap.calendarHint')
+                : t('heatmap.hourlyHint')}
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-1.5 text-[11px] text-gray-400">
-          <span>Less</span>
+          <span>{t('heatmap.less')}</span>
           {([0, 1, 2, 3, 4] as HeatmapIntensity[]).map((lvl) => (
             <span
               key={lvl}
               className={`h-3 w-3 rounded-[3px] ${LEVEL_CLASSES[lvl]}`}
             />
           ))}
-          <span>More</span>
+          <span>{t('heatmap.more')}</span>
         </div>
       </div>
     </section>
