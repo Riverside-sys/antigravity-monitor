@@ -10,6 +10,12 @@ export type TrendMetric = 'cost' | 'tokens' | 'requests';
 
 export type TrendGroupBy = 'model' | 'project';
 
+export type DashboardTab = 'overview' | 'insights';
+
+export type SessionViewMode = 'tree' | 'flat';
+
+export type HeatmapViewMode = 'calendar' | 'hourly';
+
 export interface UsageEvent {
   /** 唯一标识，格式建议 `${sessionId}:${stepIndex}` */
   id: string;
@@ -35,6 +41,8 @@ export interface UsageEvent {
   error?: string;
   /** 该步触发的工具调用次数（tool_calls 数组长度，无则为 0） */
   toolCallsCount: number;
+  /** 该步触发的工具名称列表（按出现顺序保留，如 ['read_file', 'edit_file']） */
+  toolNames?: string[];
 }
 
 export interface SessionSummary {
@@ -48,6 +56,12 @@ export interface SessionSummary {
   agentName?: string;
   /** 父会话 UUID（若为子代理会话） */
   parentConversationId?: string;
+  /** 嵌套层级（0 表示根主会话，1+ 表示子代理层级） */
+  nestingDepth?: number;
+  /** 向上追溯得到的根主会话 UUID（主会话自身等于 sessionId） */
+  rootSessionId?: string;
+  /** 项目名称是否从根/祖先主会话继承而来 */
+  inheritedProject?: boolean;
   /** 解析后的工作区 URI 或路径列表 */
   workspaceUris: string[];
   /** 提取的项目名称；未归属项目的会话统一为 'Outside of Project' */
