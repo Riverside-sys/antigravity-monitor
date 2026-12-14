@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, FolderCog, Inbox, RotateCcw } from 'lucide-react';
+import { ActivityHeatmap } from './components/ActivityHeatmap';
 import { DataDirModal } from './components/DataDirModal';
 import { KpiCards } from './components/KpiCards';
 import { MainTrendChart } from './components/MainTrendChart';
@@ -8,6 +9,7 @@ import { PricingModal } from './components/PricingModal';
 import { TopBar } from './components/TopBar';
 import { TopSessionsTable } from './components/TopSessionsTable';
 import type {
+  DashboardTab,
   DataSourceConfig,
   KpiViewMode,
   PricingConfig,
@@ -29,6 +31,7 @@ import {
   generateJsonExport,
 } from './utils/exportData';
 import { toLocalDateKey } from './utils/format';
+import { buildActivityHeatmap, filterEventsByProject } from './utils/insights';
 
 const AUTO_REFRESH_INTERVAL_MS = 30_000;
 
@@ -58,7 +61,8 @@ export default function App() {
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string>('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  // 筛选与视图状态（默认 Last 7 days / All Projects / Non-cached）
+  // 筛选与视图状态（默认 Overview / Last 7 days / All Projects / Non-cached）
+  const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
   const [timeRange, setTimeRange] = useState<TimeRangePreset>('7d');
   const [customStartDate, setCustomStartDate] = useState(defaultCustom.start);
   const [customEndDate, setCustomEndDate] = useState(defaultCustom.end);
@@ -165,6 +169,37 @@ export default function App() {
     return aggregateUsageData(usage, pricing, filters, new Date());
   }, [usage, pricing, filters]);
 
+  const heatmapData = useMemo(() => {
+    if (!usage || !aggregated) return null;
+    const projectEvents = filterEventsByProject(
+      usage.events,
+      usage.sessions,
+      selectedProject,
+    );
+    return buildActivityHeatmap(
+      projectEvents,
+      aggregated.filteredEvents,
+      pricing,
+      tokenMode,
+      new Date(),
+    );
+  }, [usage, aggregated, selectedProject, pricing, tokenMode]);
+
+  const selectedHeatmapDate =
+    timeRange === 'custom' && customStartDate === customEndDate
+      ? customStartDate
+      : null;
+
+  const handleSelectHeatmapDate = useCallback(
+    (dateKey: string) => {
+      setTimeRange('custom');
+      setCustomStartDate(dateKey);
+      setCustomEndDate(dateKey);
+      showToast(`已筛选单日数据：${dateKey}`);
+    },
+    [showToast],
+  );
+
   const handleSavePricing = useCallback(
     async (nextPricing: PricingConfig) => {
       const res = await fetch('/api/pricing', {
@@ -242,6 +277,8 @@ export default function App() {
       <div className="mx-auto max-w-[1280px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
         {/* 顶部筛选与控制栏 */}
         <TopBar
+          activeTab={activeTab}
+          onActiveTabChange={setActiveTab}
           timeRange={timeRange}
           onTimeRangeChange={setTimeRange}
           customStartDate={customStartDate}
@@ -325,75 +362,112 @@ export default function App() {
         {/* 正常数据内容 */}
         {!initialLoading && usage && aggregated && (
           <>
-            <KpiCards
-              kpi={aggregated.kpi}
-              currency={pricing.currency}
-              tokenMode={tokenMode}
-              kpiView={kpiView}
-            />
-
-            {aggregated.filteredEvents.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200/70 bg-white px-6 py-16 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-                <Inbox className="h-10 w-10 text-gray-300" />
-                <h2 className="mt-3 text-sm font-semibold text-gray-800">
-                  {usage.events.length === 0
-                    ? '未在当前数据目录检测到 Antigravity 会话日志'
-                    : '当前筛选范围内暂无模型用量记录'}
-                </h2>
-                <p className="mt-1 max-w-lg break-all text-xs text-gray-400">
-                  {usage.events.length === 0
-                    ? `当前扫描目录：${dataConfig?.effectiveDataRoot ?? usage.coverage.dataRoot ?? '~/.gemini/antigravity'}。如果你的 Antigravity 数据存放在其他位置，可点击下方按钮手动指定。`
-                    : '可以尝试扩大时间范围（如 All time）或切换为 All Projects'}
-                </p>
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                  {usage.events.length === 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => setDataDirModalOpen(true)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111827] px-4 py-1.5 text-xs font-medium text-white hover:bg-black"
-                    >
-                      <FolderCog className="h-3.5 w-3.5" />
-                      <span>指定 Antigravity 数据目录</span>
-                    </button>
-                  ) : (
-                    (timeRange !== 'all' || selectedProject !== 'ALL') && (
-                      <button
-                        type="button"
-                        onClick={handleResetFilters}
-                        className="cursor-pointer rounded-full border border-gray-200 bg-white px-4 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                      >
-                        查看全部记录
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-            ) : (
+            {activeTab === 'overview' ? (
               <>
-                <MainTrendChart
-                  trendSeries={aggregated.trendSeries}
-                  modelKeys={aggregated.trendModelKeys}
-                  projectKeys={aggregated.trendProjectKeys}
+                <KpiCards
                   kpi={aggregated.kpi}
                   currency={pricing.currency}
                   tokenMode={tokenMode}
-                  metric={trendMetric}
-                  onMetricChange={setTrendMetric}
-                  groupBy={trendGroupBy}
-                  onGroupByChange={setTrendGroupBy}
+                  kpiView={kpiView}
                 />
 
-                <ModelBreakdown
-                  models={aggregated.modelBreakdowns}
-                  currency={pricing.currency}
-                  tokenMode={tokenMode}
-                />
+                {aggregated.filteredEvents.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200/70 bg-white px-6 py-16 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+                    <Inbox className="h-10 w-10 text-gray-300" />
+                    <h2 className="mt-3 text-sm font-semibold text-gray-800">
+                      {usage.events.length === 0
+                        ? '未在当前数据目录检测到 Antigravity 会话日志'
+                        : '当前筛选范围内暂无模型用量记录'}
+                    </h2>
+                    <p className="mt-1 max-w-lg break-all text-xs text-gray-400">
+                      {usage.events.length === 0
+                        ? `当前扫描目录：${dataConfig?.effectiveDataRoot ?? usage.coverage.dataRoot ?? '~/.gemini/antigravity'}。如果你的 Antigravity 数据存放在其他位置，可点击下方按钮手动指定。`
+                        : '可以尝试扩大时间范围（如 All time）或切换为 All Projects'}
+                    </p>
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                      {usage.events.length === 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setDataDirModalOpen(true)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#111827] px-4 py-1.5 text-xs font-medium text-white hover:bg-black"
+                        >
+                          <FolderCog className="h-3.5 w-3.5" />
+                          <span>指定 Antigravity 数据目录</span>
+                        </button>
+                      ) : (
+                        (timeRange !== 'all' || selectedProject !== 'ALL') && (
+                          <button
+                            type="button"
+                            onClick={handleResetFilters}
+                            className="cursor-pointer rounded-full border border-gray-200 bg-white px-4 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                          >
+                            查看全部记录
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <MainTrendChart
+                      trendSeries={aggregated.trendSeries}
+                      modelKeys={aggregated.trendModelKeys}
+                      projectKeys={aggregated.trendProjectKeys}
+                      kpi={aggregated.kpi}
+                      currency={pricing.currency}
+                      tokenMode={tokenMode}
+                      metric={trendMetric}
+                      onMetricChange={setTrendMetric}
+                      groupBy={trendGroupBy}
+                      onGroupByChange={setTrendGroupBy}
+                    />
 
-                <TopSessionsTable
-                  sessions={aggregated.topSessions}
-                  currency={pricing.currency}
-                  tokenMode={tokenMode}
-                />
+                    <ModelBreakdown
+                      models={aggregated.modelBreakdowns}
+                      currency={pricing.currency}
+                      tokenMode={tokenMode}
+                    />
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                {heatmapData && (
+                  <ActivityHeatmap
+                    data={heatmapData}
+                    currency={pricing.currency}
+                    tokenMode={tokenMode}
+                    selectedDateKey={selectedHeatmapDate}
+                    onSelectDate={handleSelectHeatmapDate}
+                  />
+                )}
+
+                {aggregated.filteredEvents.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200/70 bg-white px-6 py-12 text-center shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+                    <Inbox className="h-9 w-9 text-gray-300" />
+                    <h2 className="mt-3 text-sm font-semibold text-gray-800">
+                      当前筛选范围内暂无会话记录
+                    </h2>
+                    <p className="mt-1 text-xs text-gray-400">
+                      可点击上方日历中有颜色的日期方格，或扩大时间范围查看历史会话
+                    </p>
+                    {(timeRange !== 'all' || selectedProject !== 'ALL') && (
+                      <button
+                        type="button"
+                        onClick={handleResetFilters}
+                        className="mt-4 cursor-pointer rounded-full border border-gray-200 bg-white px-4 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                      >
+                        查看全部记录
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <TopSessionsTable
+                    sessions={aggregated.topSessions}
+                    currency={pricing.currency}
+                    tokenMode={tokenMode}
+                  />
+                )}
               </>
             )}
 

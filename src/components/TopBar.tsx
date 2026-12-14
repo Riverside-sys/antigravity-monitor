@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Activity,
   ChevronDown,
   Download,
   FileJson,
   FileSpreadsheet,
   FolderCog,
+  LayoutDashboard,
   RefreshCw,
   SlidersHorizontal,
 } from 'lucide-react';
 import type {
   CurrencyCode,
+  DashboardTab,
   KpiViewMode,
   TimeRangePreset,
   TokenMode,
@@ -17,6 +20,8 @@ import type {
 import { formatTimeOnly } from '../utils/format';
 
 interface TopBarProps {
+  activeTab: DashboardTab;
+  onActiveTabChange: (value: DashboardTab) => void;
   timeRange: TimeRangePreset;
   onTimeRangeChange: (value: TimeRangePreset) => void;
   customStartDate: string;
@@ -59,6 +64,8 @@ const KPI_VIEW_OPTIONS: Array<{ value: KpiViewMode; label: string }> = [
 ];
 
 export function TopBar({
+  activeTab,
+  onActiveTabChange,
   timeRange,
   onTimeRangeChange,
   customStartDate,
@@ -112,125 +119,41 @@ export function TopBar({
 
   return (
     <header className="space-y-3">
+      {/* 双 Tab 视图切换条（Overview / Insights） */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* 左侧胶囊筛选器（参考设计图极简风格） */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Time 胶囊 */}
-          <div className="relative flex h-9 items-center rounded-full border border-gray-200/80 bg-white px-3.5 text-sm shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:border-gray-300">
-            <span className="text-xs font-medium text-gray-400">Time</span>
-            <span className="mx-2.5 h-3.5 w-px bg-gray-200" aria-hidden="true" />
-            <div className="relative flex items-center">
-              <select
-                aria-label="Time range"
-                value={timeRange}
-                onChange={(e) => onTimeRangeChange(e.target.value as TimeRangePreset)}
-                className="cursor-pointer appearance-none bg-transparent pr-5 text-sm font-medium text-gray-900 focus:outline-none"
-              >
-                {TIME_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-0 h-3.5 w-3.5 text-gray-400" />
-            </div>
-          </div>
-
-          {/* Custom 日期范围（选中 Custom 时内联展开） */}
-          {timeRange === 'custom' && (
-            <div className="flex h-9 items-center gap-1.5 rounded-full border border-gray-200/80 bg-white px-3 text-xs shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-              <input
-                type="date"
-                aria-label="Custom start date"
-                value={customStartDate}
-                onChange={(e) => onCustomStartDateChange(e.target.value)}
-                className="cursor-pointer bg-transparent font-medium text-gray-800 focus:outline-none"
-              />
-              <span className="text-gray-400">→</span>
-              <input
-                type="date"
-                aria-label="Custom end date"
-                value={customEndDate}
-                onChange={(e) => onCustomEndDateChange(e.target.value)}
-                className="cursor-pointer bg-transparent font-medium text-gray-800 focus:outline-none"
-              />
-            </div>
-          )}
-
-          {/* Project 胶囊 */}
-          <div className="relative flex h-9 items-center rounded-full border border-gray-200/80 bg-white px-3.5 text-sm shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:border-gray-300">
-            <span className="text-xs font-medium text-gray-400">Project</span>
-            <span className="mx-2.5 h-3.5 w-px bg-gray-200" aria-hidden="true" />
-            <div className="relative flex items-center">
-              <select
-                aria-label="Project filter"
-                value={selectedProject}
-                onChange={(e) => onProjectChange(e.target.value)}
-                className="max-w-[180px] cursor-pointer appearance-none truncate bg-transparent pr-5 text-sm font-medium text-gray-900 focus:outline-none"
-              >
-                <option value="ALL">All Projects</option>
-                {projects.map((proj) => (
-                  <option key={proj} value={proj}>
-                    {proj}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-0 h-3.5 w-3.5 text-gray-400" />
-            </div>
-          </div>
-
-          {/* Token 口径切换胶囊开关 */}
-          <div
-            role="group"
-            aria-label="Token counting mode"
-            className="flex h-9 items-center rounded-full bg-[#ECEEF2] p-1 text-xs font-medium"
-            title="切换 Token 统计口径：默认仅非缓存 (Input + Output)，或含缓存读取 (+ Cache Read)"
+        <div
+          role="tablist"
+          aria-label="Dashboard views"
+          className="inline-flex items-center rounded-full border border-gray-200/80 bg-white p-1 text-xs font-medium shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'overview'}
+            onClick={() => onActiveTabChange('overview')}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 transition-all ${
+              activeTab === 'overview'
+                ? 'bg-[#111827] text-white shadow-xs'
+                : 'text-gray-500 hover:text-gray-900'
+            }`}
           >
-            <button
-              type="button"
-              onClick={() => onTokenModeChange('non_cached')}
-              className={`cursor-pointer rounded-full px-3 py-1 transition-all ${
-                tokenMode === 'non_cached'
-                  ? 'bg-white text-gray-900 shadow-xs'
-                  : 'text-gray-500 hover:text-gray-800'
-              }`}
-            >
-              Non-cached
-            </button>
-            <button
-              type="button"
-              onClick={() => onTokenModeChange('total')}
-              className={`cursor-pointer rounded-full px-3 py-1 transition-all ${
-                tokenMode === 'total'
-                  ? 'bg-white text-gray-900 shadow-xs'
-                  : 'text-gray-500 hover:text-gray-800'
-              }`}
-            >
-              Include Cache
-            </button>
-          </div>
-
-          {/* KPI 卡片显示视图切换 */}
-          <div
-            role="group"
-            aria-label="KPI view mode"
-            className="hidden h-9 items-center rounded-full bg-[#ECEEF2] p-1 text-xs font-medium sm:flex"
+            <LayoutDashboard className="h-3.5 w-3.5" />
+            <span>Overview</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'insights'}
+            onClick={() => onActiveTabChange('insights')}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 transition-all ${
+              activeTab === 'insights'
+                ? 'bg-[#111827] text-white shadow-xs'
+                : 'text-gray-500 hover:text-gray-900'
+            }`}
           >
-            {KPI_VIEW_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => onKpiViewChange(opt.value)}
-                className={`cursor-pointer rounded-full px-2.5 py-1 transition-all ${
-                  kpiView === opt.value
-                    ? 'bg-white text-gray-900 shadow-xs'
-                    : 'text-gray-500 hover:text-gray-800'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+            <Activity className="h-3.5 w-3.5" />
+            <span>Insights</span>
+          </button>
         </div>
 
         {/* 右侧操作区 */}
@@ -356,28 +279,126 @@ export function TopBar({
         </div>
       </div>
 
-      {/* 移动端 KPI 视图切换补充行 */}
-      <div className="flex items-center justify-between sm:hidden">
+      {/* 全局筛选器与口径开关行 */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        {/* Time 胶囊 */}
+        <div className="relative flex h-9 items-center rounded-full border border-gray-200/80 bg-white px-3.5 text-sm shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:border-gray-300">
+          <span className="text-xs font-medium text-gray-400">Time</span>
+          <span className="mx-2.5 h-3.5 w-px bg-gray-200" aria-hidden="true" />
+          <div className="relative flex items-center">
+            <select
+              aria-label="Time range"
+              value={timeRange}
+              onChange={(e) => onTimeRangeChange(e.target.value as TimeRangePreset)}
+              className="cursor-pointer appearance-none bg-transparent pr-5 text-sm font-medium text-gray-900 focus:outline-none"
+            >
+              {TIME_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-0 h-3.5 w-3.5 text-gray-400" />
+          </div>
+        </div>
+
+        {/* Custom 日期范围（选中 Custom 时内联展开） */}
+        {timeRange === 'custom' && (
+          <div className="flex h-9 items-center gap-1.5 rounded-full border border-gray-200/80 bg-white px-3 text-xs shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
+            <input
+              type="date"
+              aria-label="Custom start date"
+              value={customStartDate}
+              onChange={(e) => onCustomStartDateChange(e.target.value)}
+              className="cursor-pointer bg-transparent font-medium text-gray-800 focus:outline-none"
+            />
+            <span className="text-gray-400">→</span>
+            <input
+              type="date"
+              aria-label="Custom end date"
+              value={customEndDate}
+              onChange={(e) => onCustomEndDateChange(e.target.value)}
+              className="cursor-pointer bg-transparent font-medium text-gray-800 focus:outline-none"
+            />
+          </div>
+        )}
+
+        {/* Project 胶囊 */}
+        <div className="relative flex h-9 items-center rounded-full border border-gray-200/80 bg-white px-3.5 text-sm shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition-colors hover:border-gray-300">
+          <span className="text-xs font-medium text-gray-400">Project</span>
+          <span className="mx-2.5 h-3.5 w-px bg-gray-200" aria-hidden="true" />
+          <div className="relative flex items-center">
+            <select
+              aria-label="Project filter"
+              value={selectedProject}
+              onChange={(e) => onProjectChange(e.target.value)}
+              className="max-w-[180px] cursor-pointer appearance-none truncate bg-transparent pr-5 text-sm font-medium text-gray-900 focus:outline-none"
+            >
+              <option value="ALL">All Projects</option>
+              {projects.map((proj) => (
+                <option key={proj} value={proj}>
+                  {proj}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-0 h-3.5 w-3.5 text-gray-400" />
+          </div>
+        </div>
+
+        {/* Token 口径切换胶囊开关 */}
         <div
           role="group"
-          aria-label="KPI view mode mobile"
-          className="flex h-8 items-center rounded-full bg-[#ECEEF2] p-0.5 text-xs font-medium"
+          aria-label="Token counting mode"
+          className="flex h-9 items-center rounded-full bg-[#ECEEF2] p-1 text-xs font-medium"
+          title="切换 Token 统计口径：默认仅非缓存 (Input + Output)，或含缓存读取 (+ Cache Read)"
         >
-          {KPI_VIEW_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => onKpiViewChange(opt.value)}
-              className={`cursor-pointer rounded-full px-2.5 py-1 transition-all ${
-                kpiView === opt.value
-                  ? 'bg-white text-gray-900 shadow-xs'
-                  : 'text-gray-500'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+          <button
+            type="button"
+            onClick={() => onTokenModeChange('non_cached')}
+            className={`cursor-pointer rounded-full px-3 py-1 transition-all ${
+              tokenMode === 'non_cached'
+                ? 'bg-white text-gray-900 shadow-xs'
+                : 'text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            Non-cached
+          </button>
+          <button
+            type="button"
+            onClick={() => onTokenModeChange('total')}
+            className={`cursor-pointer rounded-full px-3 py-1 transition-all ${
+              tokenMode === 'total'
+                ? 'bg-white text-gray-900 shadow-xs'
+                : 'text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            Include Cache
+          </button>
         </div>
+
+        {/* KPI 卡片显示视图切换（仅 Overview 视图下展示） */}
+        {activeTab === 'overview' && (
+          <div
+            role="group"
+            aria-label="KPI view mode"
+            className="flex h-9 items-center rounded-full bg-[#ECEEF2] p-1 text-xs font-medium"
+          >
+            {KPI_VIEW_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onKpiViewChange(opt.value)}
+                className={`cursor-pointer rounded-full px-2.5 py-1 transition-all ${
+                  kpiView === opt.value
+                    ? 'bg-white text-gray-900 shadow-xs'
+                    : 'text-gray-500 hover:text-gray-800'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </header>
   );
