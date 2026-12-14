@@ -318,6 +318,49 @@ describe('aggregateUsageData', () => {
     expect(customRes.filteredEvents.map((e) => e.id)).toEqual(['s3:1']);
     expect(customRes.kpi.displayTokens).toBe(1_020_000);
   });
+
+  it('includes CHECKPOINT (context compaction) events with empty model in byModel so stacked bars match bucket totals', () => {
+    const usage = createSampleUsage();
+    usage.events.push({
+      id: 's1:3',
+      sessionId: 's1',
+      stepIndex: 3,
+      type: 'CHECKPOINT',
+      model: '',
+      inputTokens: 456_000,
+      outputTokens: 8_500,
+      cacheReadTokens: 0,
+      createdAt: '2026-11-24T04:00:00.000Z',
+      status: 'DONE',
+      toolCallsCount: 0,
+    });
+
+    const agg = aggregateUsageData(
+      usage,
+      samplePricing,
+      {
+        timeRange: '7d',
+        customStartDate: '',
+        customEndDate: '',
+        project: 'ALL',
+        tokenMode: 'non_cached',
+      },
+      now,
+    );
+
+    expect(agg.trendModelKeys).toContain('context-compaction');
+    expect(formatModelName('context-compaction')).toBe('Context Compaction');
+
+    const dayBucket = agg.trendSeries.find((b) => b.key === '2026-11-24')!;
+    const sumStackedTokens = Object.values(dayBucket.byModel).reduce(
+      (s, m) => s + m.tokens,
+      0,
+    );
+    expect(sumStackedTokens).toBe(dayBucket.total.tokens);
+    expect(dayBucket.byModel['context-compaction'].tokens).toBe(464_500);
+    // Zero-token ERROR_MESSAGE must not create an empty/unknown model series
+    expect(agg.trendModelKeys).not.toContain('unknown-model');
+  });
 });
 
 describe('exportData', () => {
